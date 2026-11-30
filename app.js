@@ -205,7 +205,7 @@
   function nuevo() { HK.lispFuente = null; HK.ejActual = null; HK.ejArchivo = null; H().limpia(); estado('Hoja nueva'); pagina(); H().nuevaEq(''); }
   const comoHmath = (nombre, t) => { const l = HK.hlisp && HK.hlisp.esHlisp(nombre, t); HK.lispFuente = l ? t : null; return l ? JSON.stringify(HK.hlisp.importa(t)) : t; };          // HK.lispFuente: el texto .lisp tal cual (para «Compartir» si la hoja no se tocó)          // .lisp / .hlisp → la misma conversión que el WPF
   // una página de error (404) no se abre como hoja: avisa que el ejemplo no existe
-  async function abreEjemplo(f) { { const nb = String(f).split('/').pop(); const m = /^(\d+[a-z]?) /.exec(nb); HK.ejActual = m ? m[1] : null; HK.ejArchivo = nb; } try { const rs = await fetch(f); if (!rs.ok) { estado('No existe el ejemplo ' + f.split('/').pop()); return; } const tx = await rs.text(); if (/^\s*<!DOCTYPE html/i.test(tx)) { estado('No existe el ejemplo ' + f.split('/').pop()); return; } const t = comoHmath(f, tx); H().abre(t); estado('Abierto: ' + f.split('/').pop()); setTimeout(pagina, 50); } catch (e) { estado('No se pudo abrir ' + f + ' (la página debe servirse por http)'); } }
+  async function abreEjemplo(f) { { const nb = String(f).split('/').pop(); const m = /^(\d+[a-z]?) /.exec(nb); HK.ejActual = m ? m[1] : null; HK.ejArchivo = nb; } try { const rs = await fetch(f); if (!rs.ok) { estado('No existe el ejemplo ' + f.split('/').pop()); return; } const tx = await rs.text(); if (/^\s*<!DOCTYPE html/i.test(tx)) { estado('No existe el ejemplo ' + f.split('/').pop()); return; } const t = comoHmath(f, tx); HK.plegarMovil && HK.plegarMovil(); H().abre(t); estado('Abierto: ' + f.split('/').pop()); setTimeout(pagina, 50); } catch (e) { estado('No se pudo abrir ' + f + ' (la página debe servirse por http)'); } }
   function cuadricula() { document.body.classList.toggle('cuad'); $('m-cuadricula').classList.toggle('activa', document.body.classList.contains('cuad')); }
   $('m-cuadricula').onclick = cuadricula;
   // «Compartir» = un ENLACE (como Math Studio de escritorio y Hekatan LISP web): <esta página>#lisp=<base64url del script de Hekatan LISP en UTF-8>; abreDeHash lo abre
@@ -276,14 +276,14 @@
   $('archivo').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => {
       const u8 = new Uint8Array(rd.result);
       if (u8[0] === 0x50 && u8[1] === 0x4B && HK.mcdx) { abreMcdx(f.name, rd.result); return; }          // ZIP → .mcdx de Mathcad Prime (por contenido: en Android el nombre puede venir sin extensión)
-      const txt = comoHmath(f.name, new TextDecoder('utf-8').decode(u8)); H().abre(txt); recuerda(f.name.replace(/\.(lisp|hlisp)$/i, '.hmath'), txt); estado('Abierto: ' + f.name); setTimeout(pagina, 50); };
+      const txt = comoHmath(f.name, new TextDecoder('utf-8').decode(u8)); HK.plegarMovil && HK.plegarMovil(); H().abre(txt); recuerda(f.name.replace(/\.(lisp|hlisp)$/i, '.hmath'), txt); estado('Abierto: ' + f.name); setTimeout(pagina, 50); };
     rd.readAsArrayBuffer(f); e.target.value = ''; };
   // .mcdx de Mathcad Prime — SOLO LECTURA, el mismo lector que el WPF (mcdx.js = McdxNativo.cs): texto, ecuaciones, programas, imágenes; lo que no se traduce queda apagado y se avisa
   async function abreMcdx(nombre, buf) {
     estado('Leyendo ' + nombre + '…');
     try {
       const r = await HK.mcdx.lee(buf), h = HK.mcdx.aHmath(r.items), txt = JSON.stringify(h.hoja);
-      HK.ejActual = null; HK.ejArchivo = null; HK.lispFuente = null; H().abre(txt); recuerda(nombre.replace(/\.mcdx$/i, '') + '.hmath', txt);
+      HK.ejActual = null; HK.ejArchivo = null; HK.lispFuente = null; HK.plegarMovil && HK.plegarMovil(); H().abre(txt); recuerda(nombre.replace(/\.mcdx$/i, '') + '.hmath', txt);
       estado('Abierto ' + nombre + ': ' + h.nT + ' textos, ' + h.nE + ' ecuaciones, ' + h.nI + ' imágenes' + (r.avisos.length ? ', ' + r.avisos.length + ' cosas sin traducir' : '') + '. El .mcdx no se modifica.');
       HK.mcdxAvisos = r.avisos; if (r.avisos.length) console.info('[mcdx] sin traducir: ' + r.avisos.join(' · '));
       setTimeout(pagina, 50);
@@ -455,7 +455,32 @@
   { const x = document.createElement('button'); x.id = 'salir-enfoque'; x.type = 'button'; x.textContent = '✕ Salir del enfoque'; x.title = 'Volver a ver menús y cinta (Esc)'; x.onclick = () => ponVista(document.body.classList.contains('movil') ? 'web' : 'impresion'); document.body.appendChild(x); }          // en el celular no hay Esc: sin este botón el Enfoque dejaba atrapado (sin menú, pestañas ni cinta)
   // CELULAR: pantalla angosta → «Diseño web» (sin papel carta, a todo el ancho) y cinta compacta (estilo.css, body.movil). El papel de 816 px encogido al ancho del celular dejaba la letra ilegible
   const esMovil = G.matchMedia && (G.matchMedia('(max-width: 760px)').matches || (G.matchMedia('(pointer: coarse)').matches && Math.min(G.screen.width, G.screen.height) <= 600));          // celular aunque se abra en HORIZONTAL (≈ 890 px de ancho): pantalla táctil cuyo lado corto es de celular
-  if (esMovil) { document.body.classList.add('movil'); ponVista('web'); }
+  if (esMovil) { document.body.classList.add('movil'); ponVista('web'); hojaPrimero(); }
+  // CELULAR — LA HOJA PRIMERO (30-nov-2026, Jorge: «los resultados, no los menús»): antes menú + 3 filas de pestañas + cinta = 54 % de la
+  // pantalla. Ahora UNA barra delgada: ☰ (menú Archivo/Ejemplos/Letra/Compartir/Idioma… en un panel) + pestañas en una sola línea deslizable.
+  // La cinta de cada pestaña sale al tocarla, como panel SOBRE la hoja (no la empuja) y se pliega al tocar un botón, fuera o ▲.
+  function hojaPrimero() {
+    const B = document.body, bar = document.createElement('div'); bar.id = 'barra-movil';
+    const hb = document.createElement('button'); hb.id = 'hamb'; hb.type = 'button'; hb.title = 'Menú: Archivo, Ejemplos, Letra, Compartir, Idioma…'; hb.innerHTML = '<img src="icono.png" alt="" width="18" height="18"><span>☰</span>';
+    $('pestanas').before(bar); bar.append(hb, $('pestanas'));
+    const arriba = () => Math.round(bar.getBoundingClientRect().bottom) + 'px';
+    const plegar = () => { B.classList.remove('cinta-abierta', 'menu-abierto'); cierra(); };
+    HK.plegarMovil = plegar;
+    hb.onclick = (e) => { e.stopPropagation(); const ab = !B.classList.contains('menu-abierto'); plegar(); if (ab) { $('menu').style.top = arriba(); B.classList.add('menu-abierto'); } };
+    const abreCinta = (n) => { pintaCinta(n); $('cinta').style.top = arriba(); B.classList.remove('menu-abierto'); cierra(); B.classList.add('cinta-abierta');
+      const x = document.createElement('button'); x.type = 'button'; x.id = 'cinta-x'; x.textContent = '▲'; x.title = 'Plegar la cinta (ver la hoja)'; x.onclick = () => B.classList.remove('cinta-abierta'); $('cinta').appendChild(x); };
+    [...$('pestanas').children].forEach((p) => { p.onclick = () => { if (p.classList.contains('sel') && B.classList.contains('cinta-abierta')) B.classList.remove('cinta-abierta'); else abreCinta(p.textContent); p.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }; });
+    // tocar un botón de la cinta lo ejecuta y la pliega (salvo listas ▾, tamaños A−/A+ y letras griegas: se usan varias veces seguidas)
+    document.addEventListener('click', (e) => {
+      const t = e.target; if (!(t instanceof Element)) return;
+      if (B.classList.contains('cinta-abierta') && t.closest('#cinta')) { const b = t.closest('button'); if (b && !b.closest('.grupo-t') && !/▾/.test(b.textContent)) setTimeout(() => B.classList.remove('cinta-abierta'), 0); return; }
+      if (B.classList.contains('menu-abierto') && t.closest('#menu')) { if (t.closest('.sub button, .mi.sola')) setTimeout(() => B.classList.remove('menu-abierto'), 0); }
+    });
+    // tocar fuera (la hoja) pliega lo que esté abierto; el toque sigue su curso
+    document.addEventListener('pointerdown', (e) => { const t = e.target; if (!(t instanceof Element)) return;
+      if (t.closest('#barra-movil, #cinta, #menu, .sub, #hk-idioma-menu, .ctx, select')) return; if (!t.closest('#area')) return; B.classList.remove('cinta-abierta', 'menu-abierto'); }, true);
+    // pintaCinta('Matemática') del arranque marca la pestaña, pero la cinta queda PLEGADA
+  }
   // Al GIRAR el celular (o cambiar el ancho de la ventana) la hoja se reacomoda: se vuelve a la MISMA fila que se estaba viendo (antes saltaba al principio)
   (function () {
     const a = $('area'); let anc = null, quieto = false;

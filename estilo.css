@@ -353,3 +353,27 @@ body.movil #cinta .bt:disabled { display:none; }          /* celular: lo que sol
 #salir-enfoque { display:none; position:fixed; top:8px; right:8px; z-index:200; padding:8px 12px; min-height:40px; border:1px solid #9aa3b2; border-radius:20px; background:rgba(255,255,255,.92); font:13px "Segoe UI",sans-serif; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.25); }
 body[data-vista=enfoque] #salir-enfoque { display:block; }
 @media print { #salir-enfoque { display:none !important; } }
+/* CELULAR — LA HOJA PRIMERO (30-nov-2026, Jorge: «los resultados, no los menús»; app.js hojaPrimero): una sola barra delgada
+   (☰ + pestañas en UNA línea deslizable); el menú y la cinta son paneles SOBRE la hoja, plegados por defecto. Antes la hoja tenía
+   el 46 % de la pantalla en vertical. Prueba: hekatan-mathstudio-android/prueba/ui_movil.mjs y toques_offline.mjs */
+body.movil #titulo { display:none; }
+#barra-movil { display:flex; align-items:stretch; flex:none; background:var(--azul); position:relative; z-index:66; }
+#hamb { flex:none; display:flex; align-items:center; gap:5px; padding:0 10px; min-height:38px; border:0; background:transparent; color:#fff; font:18px "Segoe UI",sans-serif; cursor:pointer; }
+#hamb img { border-radius:50%; }
+body.menu-abierto #hamb { background:rgba(255,255,255,.2); }
+body.movil #barra-movil #pestanas { flex:1; min-width:0; flex-wrap:nowrap !important; overflow-x:auto !important; overflow-y:hidden; scrollbar-width:none; background:var(--azul); border:0; padding:0 4px 0 0; align-items:center; }
+body.movil #barra-movil #pestanas::-webkit-scrollbar { display:none; }
+body.movil #barra-movil #pestanas button { flex:none; min-height:30px; margin:4px 0 4px 4px; padding:3px 10px; border:0; border-radius:15px; background:rgba(255,255,255,.12); color:#e8eef8; white-space:nowrap; }
+body.movil #barra-movil #pestanas button.sel { background:rgba(255,255,255,.28); color:#fff; font-weight:600; border:0; }
+body.movil.cinta-abierta #barra-movil #pestanas button.sel { background:#fff; color:var(--azul); }
+/* menú (☰): panel bajo la barra */
+body.movil:not(.menu-abierto) #menu { display:none; }
+body.movil.menu-abierto #menu { position:fixed; left:0; right:0; z-index:65; flex-wrap:wrap; align-items:center; padding:4px; box-shadow:0 4px 12px rgba(0,0,0,.3); }
+body.movil.menu-abierto #menu .mi > span { display:inline-flex; align-items:center; min-height:36px; }
+/* cinta: panel bajo la barra que NO empuja la hoja */
+body.movil:not(.cinta-abierta) #cinta { display:none; }
+body.movil.cinta-abierta #cinta { position:fixed; left:0; right:0; z-index:64; max-height:62vh; overflow-y:auto !important; box-shadow:0 6px 14px rgba(0,0,0,.3); padding-bottom:6px; }
+#cinta-x { flex:none; margin-left:auto; align-self:flex-end; min-width:44px; min-height:40px; border:1px solid var(--borde); border-radius:20px; background:#fff; font-size:16px; cursor:pointer; color:var(--azul); }
+body.movil #estado { white-space:nowrap; overflow:hidden; }
+body.movil #estado #msg { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+body.movil #estado #motor { flex:none; max-width:42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-left:8px; }
