@@ -806,6 +806,20 @@
     const m = /^#lisp=([A-Za-z0-9_-]+)$/.exec(location.hash || ''); if (!m) return;
     try { abreTxt(new TextDecoder('utf-8').decode(deB64url(m[1]))); } catch (e) { estado('No se pudo abrir el script de la dirección: ' + e.message); }
   }
-  setTimeout(abreDeHash, 0); window.addEventListener('hashchange', abreDeHash);
+  // Celular: al cambiar de app o de pestaña Android puede DESCARTAR la página y recargarla al volver → salía la hoja por defecto.
+  // La hoja se guarda en sessionStorage (vive con la pestaña) al ocultarse y se restaura al recargar la MISMA dirección.
+  const SES = 'hk-ms-sesion';
+  function guardaSesion() { try { sessionStorage.setItem(SES, JSON.stringify({ h: location.hash, t: H().guarda(), ea: HK.ejActual || null, ef: HK.ejArchivo || null, lf: HK.lispFuente || null, y: $('area').scrollTop, n: document.title })); } catch (e) { /* sin almacenamiento: no pasa nada */ } }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardaSesion(); });
+  window.addEventListener('pagehide', guardaSesion);
+  function restauraSesion() {
+    let s = null; try { s = JSON.parse(sessionStorage.getItem(SES) || 'null'); } catch (e) { return false; }
+    if (!s || !s.t || s.h !== location.hash) return false;
+    try { H().abre(s.t); } catch (e) { return false; }
+    HK.ejActual = s.ea; HK.ejArchivo = s.ef; HK.lispFuente = s.lf;
+    const nom = String(s.n || '').split(' — Hekatan Math Studio')[0]; estado(nom && nom !== 'Hekatan Math Studio' ? 'Abierto: ' + nom : 'Hoja restaurada');
+    setTimeout(() => { pagina(); $('area').scrollTop = s.y || 0; }, 80); return true;
+  }
+  setTimeout(() => { if (!restauraSesion()) abreDeHash(); }, 0); window.addEventListener('hashchange', abreDeHash);
   HK.app = { irPagina, pagActual, nPags, setTxt, setEq, getTxt: () => txtPt, getEq: () => eqPt, ponZoom, getZoom: () => zoom, estado, pagina, setTxt, setEq, abreEjemplo, nuevo, pintaCinta };
 })(window);
