@@ -216,5 +216,7 @@
 "211 Metodos para resolver lo no lineal - Newton-Raphson, Newton modificado, BFGS y Picard, cuantas vueltas y cuando divergen.lisp",
 "212 SAP2000 verificacion 2-001 - patch test de placa a flexion con el DKE y el DSE de Wilson en elementos irregulares.lisp",
 "213 SAP2000 verificacion 2-005 - placa rectangular con carga uniforme y puntual, DKE de Wilson contra SAP2000 Thin y Timoshenko.lisp",
-"214 SAP2000 verificacion 2-012 - placa anular gruesa, cuando el cortante importa, DKE delgada contra DSE con cortante y Roark.lisp"
+"214 SAP2000 verificacion 2-012 - placa anular gruesa, cuando el cortante importa, DKE delgada contra DSE con cortante y Roark.lisp",
+"215 SAP2000 Shell-Thick por dentro - el elemento grueso de SAP2000 y ETABS pieza por pieza contra el DSE de Wilson y la verificacion 2-005 Thick.lisp",
+"216 SAP2000 verificacion 2-012 con el Shell-Thick - placa anular gruesa con el elemento grueso de SAP2000 y ETABS contra el DSE de Wilson y Roark.lisp"
 ]
