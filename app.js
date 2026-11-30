@@ -273,7 +273,22 @@
     else if (a === 'txt-') setTxt(-1); else if (a === 'txt+') setTxt(+1); else if (a === 'eq-') setEq(-1); else if (a === 'eq+') setEq(+1);
   }));
   if (matchMedia('(pointer: coarse)').matches) $('archivo').removeAttribute('accept');  // celular: Android deja en gris las extensiones sin MIME (.lisp/.hmath) y «Abrir» no hacía nada
-  $('archivo').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { const txt = comoHmath(f.name, rd.result); H().abre(txt); recuerda(f.name.replace(/\.(lisp|hlisp)$/i, '.hmath'), txt); estado('Abierto: ' + f.name); setTimeout(pagina, 50); }; rd.readAsText(f, 'utf-8'); e.target.value = ''; };
+  $('archivo').onchange = (e) => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => {
+      const u8 = new Uint8Array(rd.result);
+      if (u8[0] === 0x50 && u8[1] === 0x4B && HK.mcdx) { abreMcdx(f.name, rd.result); return; }          // ZIP → .mcdx de Mathcad Prime (por contenido: en Android el nombre puede venir sin extensión)
+      const txt = comoHmath(f.name, new TextDecoder('utf-8').decode(u8)); H().abre(txt); recuerda(f.name.replace(/\.(lisp|hlisp)$/i, '.hmath'), txt); estado('Abierto: ' + f.name); setTimeout(pagina, 50); };
+    rd.readAsArrayBuffer(f); e.target.value = ''; };
+  // .mcdx de Mathcad Prime — SOLO LECTURA, el mismo lector que el WPF (mcdx.js = McdxNativo.cs): texto, ecuaciones, programas, imágenes; lo que no se traduce queda apagado y se avisa
+  async function abreMcdx(nombre, buf) {
+    estado('Leyendo ' + nombre + '…');
+    try {
+      const r = await HK.mcdx.lee(buf), h = HK.mcdx.aHmath(r.items), txt = JSON.stringify(h.hoja);
+      HK.ejActual = null; HK.ejArchivo = null; HK.lispFuente = null; H().abre(txt); recuerda(nombre.replace(/\.mcdx$/i, '') + '.hmath', txt);
+      estado('Abierto ' + nombre + ': ' + h.nT + ' textos, ' + h.nE + ' ecuaciones, ' + h.nI + ' imágenes' + (r.avisos.length ? ', ' + r.avisos.length + ' cosas sin traducir' : '') + '. El .mcdx no se modifica.');
+      HK.mcdxAvisos = r.avisos; if (r.avisos.length) console.info('[mcdx] sin traducir: ' + r.avisos.join(' · '));
+      setTimeout(pagina, 50);
+    } catch (ex) { estado('No se pudo abrir ' + nombre + ': ' + ex.message); }
+  }
   document.addEventListener('keydown', (e) => {
     if (!e.ctrlKey) return; const k = e.key.toLowerCase();
     if (k === 's') { e.preventDefault(); guarda(); } else if (k === 'o') { e.preventDefault(); $('archivo').click(); } else if (k === 'n') { e.preventDefault(); nuevo(); }

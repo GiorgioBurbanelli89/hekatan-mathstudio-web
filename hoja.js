@@ -943,7 +943,7 @@
             for (const c of g.sis) { const fila = document.createElement('span'); fila.style.display = 'block'; col.appendChild(fila); const q = agregaEqEnTexto(fila, c, g.m == null ? 2 : g.m, null); q.auto = true; }
             continue;
           }
-          if (g.img && /^data:image\//i.test(g.img)) { const im = document.createElement('img'); im.src = g.img; r.el.appendChild(im); continue; }
+          if (g.img && /^data:image\//i.test(g.img)) { const im = document.createElement('img'); im.src = g.img; if (g.w > 0) im.style.width = Math.min(+g.w, 2000) + 'px'; im.style.maxWidth = '100%'; im.style.height = 'auto'; r.el.appendChild(im); continue; }          // g.w: ancho de la imagen (p. ej. «display-width» de un .mcdx); nunca más ancha que la hoja
           let nodo = document.createTextNode(g.s || ''); for (const [k, tg] of [['u', 'u'], ['i', 'i'], ['b', 'b']]) if (g[k]) { const w = document.createElement(tg); w.appendChild(nodo); nodo = w; }
           if (g.va === 'sup' || g.va === 'sub') { const w = document.createElement(g.va); w.appendChild(nodo); nodo = w; }          // «A^{-1}», «ε_{x}» del párrafo (HlispMixto.cs)
           r.el.appendChild(nodo);
