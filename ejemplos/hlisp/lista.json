@@ -213,5 +213,8 @@
 "208 Elementos finitos en estructuras vs elementos finitos geotecnicos - edificaciones, puentes y estructuras varias, las 8 diferencias y un mini ejemplo de cada lado.lisp",
 "209 Que es la curvatura - la pendiente que cambia, el circulo osculador, kappa igual a 1 sobre R, vigas, Hermite, Taylor, Newton y placas.lisp",
 "210 Interaccion suelo-estructura con elementos finitos - el mismo portico empotrado, sobre resortes de Winkler y sobre el suelo continuo.lisp",
-"211 Metodos para resolver lo no lineal - Newton-Raphson, Newton modificado, BFGS y Picard, cuantas vueltas y cuando divergen.lisp"
+"211 Metodos para resolver lo no lineal - Newton-Raphson, Newton modificado, BFGS y Picard, cuantas vueltas y cuando divergen.lisp",
+"212 SAP2000 verificacion 2-001 - patch test de placa a flexion con el DKE y el DSE de Wilson en elementos irregulares.lisp",
+"213 SAP2000 verificacion 2-005 - placa rectangular con carga uniforme y puntual, DKE de Wilson contra SAP2000 Thin y Timoshenko.lisp",
+"214 SAP2000 verificacion 2-012 - placa anular gruesa, cuando el cortante importa, DKE delgada contra DSE con cortante y Roark.lisp"
 ]
