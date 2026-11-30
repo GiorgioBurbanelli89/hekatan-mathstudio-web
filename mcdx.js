@@ -403,11 +403,36 @@
     if (s0.length === 1) return s0[0] + ':' + fin; return s0[0] + ':(' + s0[1] + ' - ' + s0[0] + '):' + fin;
   }
 
+  // La «picture» de Mathcad suele ser un BMP de 32 bits con alfa = 0 (Mathcad ignora el alfa). Chrome de Android lo pinta TRANSPARENTE (la imagen
+  // ocupa su sitio pero no se ve): se pasa a PNG opaco con un canvas. PNG/JPEG/GIF van tal cual con su tipo real.
+  function urlImagen(b) {
+    const h = atob(b.slice(0, 16)); const tipo = h.startsWith('\x89PNG') ? 'png' : h.startsWith('\xFF\xD8') ? 'jpeg' : h.startsWith('GIF') ? 'gif' : h.startsWith('BM') ? 'bmp' : 'png';
+    if (tipo !== 'bmp' || typeof document === 'undefined') return 'data:image/' + tipo + ';base64,' + b;
+    try {
+      const bin = atob(b), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const dv = new DataView(u8.buffer), off = dv.getUint32(10, true), hs = dv.getUint32(14, true), w = dv.getInt32(18, true), h0 = dv.getInt32(22, true), bpp = dv.getUint16(28, true), comp = dv.getUint32(30, true);
+      const hh = Math.abs(h0), arriba = h0 < 0, fila = Math.ceil(w * bpp / 32) * 4;
+      if (w <= 0 || hh <= 0 || w * hh > 4e7 || !(comp === 0 || (comp === 3 && bpp === 32)) || ![8, 24, 32].includes(bpp)) return 'data:image/bmp;base64,' + b;
+      let ncol = bpp === 8 ? (dv.getUint32(46, true) || 256) : 0; const pal = 14 + hs;
+      const c = document.createElement('canvas'); c.width = w; c.height = hh; const x = c.getContext('2d'), im = x.createImageData(w, hh), d = im.data;
+      for (let y = 0; y < hh; y++) {
+        const o = off + (arriba ? y : hh - 1 - y) * fila;
+        for (let i = 0; i < w; i++) {
+          const k = (y * w + i) * 4; let bb, g, r;
+          if (bpp === 8) { const q = pal + Math.min(u8[o + i], ncol - 1) * 4; bb = u8[q]; g = u8[q + 1]; r = u8[q + 2]; }
+          else { const q = o + i * (bpp / 8); bb = u8[q]; g = u8[q + 1]; r = u8[q + 2]; }
+          d[k] = r; d[k + 1] = g; d[k + 2] = bb; d[k + 3] = 255;
+        }
+      }
+      x.putImageData(im, 0, 0); return c.toDataURL('image/png');
+    } catch (e) { return 'data:image/bmp;base64,' + b; }
+  }
+
   // items → hoja .hmath (como McdxImport.cs del WPF). La imagen va como párrafo con <img> (la web no tiene región «imagen»).
   function aHmath(items) {
     const lst = []; let nT = 0, nE = 0, nI = 0;
     for (const it of items) {
-      if (it.Tipo === 'img') { lst.push({ t: 'parrafo', seg: [{ img: 'data:image/png;base64,' + it.Img, w: it.W > 0 ? it.W : 400 }] }); nI++; }
+      if (it.Tipo === 'img') { lst.push({ t: 'parrafo', seg: [{ img: urlImagen(it.Img), w: it.W > 0 ? it.W : 400 }] }); nI++; }
       else if (it.Tipo === 'texto') { lst.push({ t: 'texto', text: it.Texto, titulo: it.Titulo }); nT++; }
       else {          // línea APAGADA «%;x = 0 %%[Mathcad] aviso | <xml>»: la web no tiene comentario oculto «%%» y enseñaba el XML entero → solo el aviso
         const cod = it.Texto.startsWith('%;') ? it.Texto.split(' | ')[0].replace(' %%[Mathcad] ', ' % [Mathcad] ') : it.Texto;
