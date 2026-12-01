@@ -220,5 +220,6 @@
 "215 SAP2000 Shell-Thick por dentro - el elemento grueso de SAP2000 y ETABS pieza por pieza contra el DSE de Wilson y la verificacion 2-005 Thick.lisp",
 "216 SAP2000 verificacion 2-012 con el Shell-Thick - placa anular gruesa con el elemento grueso de SAP2000 y ETABS contra el DSE de Wilson y Roark.lisp",
 "217 Secuencia constructiva - por que la viga de arriba cambia de signo, acortamiento de columnas por etapas, 6EI delta sobre L2 y Struct contra ETABS.lisp",
-"218 Soldaduras - filete, ranura de penetracion completa y parcial, tapon y ranura alargada - garganta, resistencia AISC J2, dibujo 3D y soldadura por elementos finitos.lisp"
+"218 Soldaduras - filete, ranura de penetracion completa y parcial, tapon y ranura alargada - garganta, resistencia AISC J2, dibujo 3D y soldadura por elementos finitos.lisp",
+"219 Soldadura de filete contra penetracion completa (CJP) - garganta 0.707w contra espesor t, AISC J2 y tensiones por elementos finitos.lisp"
 ]
