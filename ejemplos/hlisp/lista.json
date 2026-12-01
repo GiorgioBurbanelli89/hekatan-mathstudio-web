@@ -225,5 +225,11 @@
 "220 Placa DKQ de Batoz y Tahar paso a paso - serendipidad, Kirchhoff discreto en los lados, B, Gauss 2x2, K de 12x12, modos rigidos y patch test.lisp",
 "221 Membrana ITW 1990 con giro de Allman - simbolos, Gauss 3x3, penalizacion, condensacion de la burbuja, K de 12x12, modos rigidos y patch test.lisp",
 "222 Placa MITC4 de Bathe y Dvorkin paso a paso - cortante covariante en 4 puntos de atadura, sin bloqueo, K de 12x12, modos rigidos y patch test.lisp",
-"223 Membrana Q4 con modos incompatibles de Wilson y la correccion de Taylor - J del centro y dJ0 sobre dJ, condensacion, K de 8x8 y patch test.lisp"
+"223 Membrana Q4 con modos incompatibles de Wilson y la correccion de Taylor - J del centro y dJ0 sobre dJ, condensacion, K de 8x8 y patch test.lisp",
+"224 Contacto de Hertz - rodillo apretado contra un plano, ancho de contacto a, presion maxima p0, elipse de presiones, esfera y Hekatan CAE.lisp",
+"225 Contacto con resortes que se despegan - placa que se levanta del hormigon, conjunto activo vuelta por vuelta y rozamiento de Coulomb contra Hekatan CAE.lisp",
+"226 Plasticidad J2 en un punto - retorno radial paso a paso, prueba elastica, funcion de fluencia, endurecimiento lineal y cilindro de von Mises contra Hekatan CAE.lisp",
+"227 Dano del hormigon en traccion con ablandamiento - barra de 1, 2 y 4 elementos, energia de fractura Gf y longitud caracteristica contra Hekatan CAE.lisp",
+"228 Envolvente biaxial del hormigon - ensayos de Kupfer contra Drucker-Prager y Lubliner (CDP), por que apretado en dos direcciones resiste mas, Hekatan CAE.lisp",
+"229 Dano ductil del acero de la soldadura - triaxialidad, Rice-Tracey y Johnson-Cook, D lineal, uf igual a 2Gf sobre sy y elemento que se borra, Hekatan CAE.lisp"
 ]
