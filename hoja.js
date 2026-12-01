@@ -218,7 +218,8 @@
     let lo = -1, hi = 1; args = args.slice();
     const num = (a) => HK.evalua(a, env);
     const ult = args[args.length - 1];
-    if (ult && ult.t === 'vec' && ult.items.length === 2) { lo = num(ult.items[0]); hi = num(ult.items[1]); args.pop(); }
+    const par = ((q) => q && ((q.t === 'vec' && q.items.length === 2) ? q.items : (q.t === 'mat' && q.rows.length === 2 && q.rows.every((f) => f.length === 1)) ? [q.rows[0][0], q.rows[1][0]] : null));          // rango [a, b]: fila de la web o columna [a; b] del .lisp (vectoresColumna)
+    if (par(ult)) { lo = num(par(ult)[0]); hi = num(par(ult)[1]); args.pop(); }
     else if (args.length >= 3) { hi = num(args.pop()); lo = num(args.pop()); }
     const n = 200, xs = Array.from({ length: n + 1 }, (_, i) => lo + (hi - lo) * i / n), ys = [], nombres = [], pts = [], series = [];
     args = args.filter((a) => {          // puntos([x, y; x, y]): marcas (como «puntos = [x y]» de Hekatan LISP), no una curva
@@ -241,8 +242,8 @@
   }
   // fmapa(f(x,y), [x0,x1], [y0,y1])  y  fsuperficie(f(x,y), [x0,x1], [y0,y1], az, el)
   function malla2(args, env) {
-    const num = (a) => HK.evalua(a, env); let rg = args.filter((a) => a.t === 'vec' && a.items.length === 2).map((a) => [num(a.items[0]), num(a.items[1])]), extra;
-    if (rg.length >= 2) extra = args.slice(1).filter((a) => !(a.t === 'vec')).map(num);
+    const num = (a) => HK.evalua(a, env); const par = ((q) => q && ((q.t === 'vec' && q.items.length === 2) ? q.items : (q.t === 'mat' && q.rows.length === 2 && q.rows.every((f) => f.length === 1)) ? [q.rows[0][0], q.rows[1][0]] : null)); let rg = args.filter((a) => par(a)).map((a) => par(a).map(num)), extra;          // rango [a, b] o [a; b] (del .lisp)
+    if (rg.length >= 2) extra = args.slice(1).filter((a) => !par(a)).map(num);
     else if (args.length >= 5) { const v = args.slice(1).map(num); rg = [[v[0], v[1]], [v[2], v[3]]]; extra = v.slice(4); }          // fsuperficie(f, x0, x1, y0, y1, az, el)  como en WPF
     else throw new Error('fmapa(f(x,y), [x0,x1], [y0,y1])   o   fmapa(f(x,y), x0, x1, y0, y1)');
     const n = 32, f = args[0], z = [];

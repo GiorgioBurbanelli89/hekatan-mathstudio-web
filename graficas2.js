@@ -116,8 +116,9 @@
       return { tipo, d: { a, b, n, tp, ys, hs, sn, aex: exacto1(args[0], a, b, 8) } };
     }
     // fvolumen / fvoxeles: los intervalos son [x0,x1] [y0,y1] o cuatro números sueltos
-    let rg = args.slice(1).filter((q) => q.t === 'vec' && q.items.length === 2).map((q) => [num(q.items[0]), num(q.items[1])]), pr;
-    if (rg.length >= 2) pr = args.slice(1).filter((q) => q.t !== 'vec').map(num);
+    const par = ((q) => q && ((q.t === 'vec' && q.items.length === 2) ? q.items : (q.t === 'mat' && q.rows.length === 2 && q.rows.every((f) => f.length === 1)) ? [q.rows[0][0], q.rows[1][0]] : null));          // rango [a, b]: fila de la web o columna [a; b] del .lisp (vectoresColumna)
+    let rg = args.slice(1).filter((q) => par(q)).map((q) => par(q).map(num)), pr;
+    if (rg.length >= 2) pr = args.slice(1).filter((q) => !par(q)).map(num);
     else if (args.length >= 5) { const v = args.slice(1).map(num); rg = [[v[0], v[1]], [v[2], v[3]]]; pr = v.slice(4); }
     else throw new Error(aviso);
     const [xa, xb] = rg[0], [ya, yb] = rg[1], vox = nombre === 'fvoxeles';

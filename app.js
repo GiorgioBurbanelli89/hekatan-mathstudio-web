@@ -255,6 +255,29 @@
       else if (q === 'dl') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain;charset=utf-8' })); a.download = 'hoja.lisp'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); estado('Descargado: hoja.lisp'); }
       else if (q === 'ap') { H().abre(JSON.stringify(HK.hlisp.importa(ta.value))); v.remove(); estado('Script aplicado a la hoja'); setTimeout(pagina, 50); } });
   };
+  // «Abrir en Hekatan LISP»: la MISMA hoja en la web de Hekatan LISP (texto + render del motor LISP), en una pestaña nueva. Va DENTRO del
+  // enlace con el formato del «Compartir» de Hekatan LISP (#h= = deflate-raw + base64url); si sale muy largo, se guarda en el servicio de
+  // enlaces cortos de Hekatan LISP (#s=) y, sin red, se descarga el .lisp y se abre la web para cargarlo con Archivo › Abrir.
+  const WEB_LISP = 'https://giorgioburbanelli89.github.io/hekatan-lisp/';
+  async function abreEnLisp() {
+    const tocada = (H().reg || []).some((q) => q.editado);
+    const txt = (!tocada && HK.lispFuente) || HK.hlisp.exporta(H().guarda());
+    const abre = (url) => { const w = G.open(url, '_blank', 'noopener,noreferrer'); estado('Hoja abierta en Hekatan LISP (pestaña nueva)'); return w; };
+    if (typeof CompressionStream === 'function') {
+      const z = new Uint8Array(await new Response(new Blob([new TextEncoder().encode(txt)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+      const url = WEB_LISP + '#h=' + b64url(z);
+      if (url.length <= 60000) return abre(url);
+    }
+    try {
+      const r = await fetch('https://hekatan-compartir.j-b-jazz.workers.dev/h', { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: txt });
+      if (r.ok) { const k = (await r.json()).k; if (k) return abre(WEB_LISP + '#s=' + encodeURIComponent(k)); }
+    } catch (e) { /* sin red: se descarga */ }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+    a.download = String(HK.ejArchivo || 'hoja.lisp').replace(/\.(lisp|hlisp|hmath)$/i, '') + '.lisp'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    abre(WEB_LISP); aviso('Hoja grande: se descargó ' + a.download + ' → en Hekatan LISP usa Archivo › Abrir');
+  }
+  HK.abreEnLisp = abreEnLisp;
+  $('m-abrirlisp').onclick = () => { abreEnLisp().catch((e) => estado('No se pudo abrir en Hekatan LISP: ' + e.message)); };
   $('m-lisp').onclick = () => { G.open('https://giorgioburbanelli89.github.io/hekatan-lisp/', '_blank', 'noopener,noreferrer'); estado('Vista completa Hekatan LISP: se abre en una pestaña nueva'); };          // siempre a la vista, en la barra de arriba
   // Ejemplos: toda la carpeta ejemplos/ (ejemplos/lista.json); lo que no esté a mano en el menú se añade en «Otros ejemplos»
   fetch('ejemplos/lista.json').then((r) => r.json()).then((L) => {
@@ -269,7 +292,7 @@
   }).catch(() => { const g = $('grp-lisp'); if (g) g.textContent = 'Hekatan LISP (.lisp) · no se pudo leer la lista'; });
   document.querySelectorAll('.sub button').forEach((b) => b.addEventListener('click', () => {
     const a = b.dataset.a, ej = b.dataset.ej;
-    if (ej) abreEjemplo(ej); else if (a === 'nuevo') nuevo(); else if (a === 'abrir') $('archivo').click(); else if (a === 'guardar') guarda(); else if (a === 'guardarcomo') guardaComo(); else if (a === 'pdf' || a === 'imprimir') G.print();
+    if (ej) abreEjemplo(ej); else if (a === 'nuevo') nuevo(); else if (a === 'abrir') $('archivo').click(); else if (a === 'guardar') guarda(); else if (a === 'guardarcomo') guardaComo(); else if (a === 'abrirlisp') abreEnLisp().catch((e) => estado('No se pudo abrir en Hekatan LISP: ' + e.message)); else if (a === 'pdf' || a === 'imprimir') G.print();
     else if (a === 'txt-') setTxt(-1); else if (a === 'txt+') setTxt(+1); else if (a === 'eq-') setEq(-1); else if (a === 'eq+') setEq(+1);
   }));
   if (matchMedia('(pointer: coarse)').matches) $('archivo').removeAttribute('accept');  // celular: Android deja en gris las extensiones sin MIME (.lisp/.hmath) y «Abrir» no hacía nada

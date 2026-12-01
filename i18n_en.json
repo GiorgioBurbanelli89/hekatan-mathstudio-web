@@ -80,6 +80,8 @@
  "Comentario anterior": "Previous comment",
  "Comentario siguiente": "Next comment",
  "Compartir": "Share",
+ "Abrir en Hekatan LISP": "Open in Hekatan LISP",
+ "λ Abrir en Hekatan LISP": "λ Open in Hekatan LISP",
  "Condición": "Condition",
  "Consolas": "Consolas",
  "Copia la hoja como imagen al portapapeles (Ctrl+V para pegarla donde quieras)": "Copies the sheet as an image to the clipboard (Ctrl+V to paste it anywhere)",

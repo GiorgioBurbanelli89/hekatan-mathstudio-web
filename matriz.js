@@ -24,11 +24,32 @@
   const SQ = (m) => hayQ(m) ? new Mat(m.r, m.c, m.a.map(numU)) : m;          // para lsolve / det / inv…: con unidades da el error limpio «tiene unidades (…)»
   function map2(x, y, f) {
     if (!esM(x) && !esM(y)) return f(x, y);
-    if (esM(x) && esM(y)) { if (x.r !== y.r || x.c !== y.c) throw new Error('las matrices no tienen el mismo tamaño'); return new Mat(x.r, x.c, x.a.map((v, i) => f(v, y.a[i]))); }
+    if (esM(x) && esM(y) && (x.r !== y.r || x.c !== y.c)) {          // vector 1D de Hekatan LISP (ver mmul): fila ± columna del mismo largo = vector con la forma del de la IZQUIERDA; una 1×1 es un escalar
+      if ((x.r === 1 || x.c === 1) && x.r === y.c && x.c === y.r) y = new Mat(x.r, x.c, y.a);
+      else if (y.r === 1 && y.c === 1) y = y.a[0];
+      else if (x.r === 1 && x.c === 1) x = x.a[0];
+      else throw new Error('las matrices no tienen el mismo tamaño');
+      if (!esM(x)) return new Mat(y.r, y.c, y.a.map((v) => f(x, v)));
+      if (!esM(y)) return new Mat(x.r, x.c, x.a.map((v) => f(v, y)));
+    }
+    if (esM(x) && esM(y)) return new Mat(x.r, x.c, x.a.map((v, i) => f(v, y.a[i])));
     if (esM(x)) return new Mat(x.r, x.c, x.a.map((v) => f(v, y)));
     return new Mat(y.r, y.c, y.a.map((v) => f(x, v)));
   }
   function mmul(x, y) {
+    // Vector 1D como en Hekatan LISP: «[a, b]» se lee como columna (hlisp.js vectoresColumna, 21-nov-2026) y a la IZQUIERDA de una
+    // matriz hace de fila: [1, 0]·J⁻¹ = fila·matriz (1-dic-2026: sin esto la hoja 169 daba 22 errores); y una fila a la DERECHA
+    // hace de columna (M·[a, b] tecleado en la web). Solo cuando las dimensiones NO casan: lo que ya multiplicaba no cambia.
+    // Y también como en Hekatan LISP: una 1×1 es un escalar (α·b, con α = fila·matriz·columna) y vector·vector del mismo largo es el
+    // producto punto (columna·columna o fila·fila; como el camino simbólico de simbolico.js).
+    if (x.c !== y.r) {
+      if (x.c === 1 && x.r > 1 && x.r === y.r) x = new Mat(1, x.r, x.a.slice());
+      else if (y.r === 1 && y.c > 1 && y.c === x.c) y = new Mat(y.c, 1, y.a.slice());
+      else if (x.r === 1 && x.c === 1) return map2(x.a[0], y, mulU);
+      else if (y.r === 1 && y.c === 1) return map2(x, y.a[0], mulU);
+      else if (x.c === 1 && y.c === 1 && x.r === y.r) x = new Mat(1, x.r, x.a.slice());
+      else if (x.r === 1 && y.r === 1 && x.c === y.c) y = new Mat(y.c, 1, y.a.slice());
+    }
     if (x.c !== y.r) throw new Error('producto de matrices: ' + x.r + '×' + x.c + ' por ' + y.r + '×' + y.c);
     paso(x.r * y.c * x.c); const o = new Mat(x.r, y.c);
     if (hayQ(x) || hayQ(y)) { for (let i = 0; i < x.r; i++) for (let j = 0; j < y.c; j++) { let s = null; for (let k = 0; k < x.c; k++) { const a = x.g(i, k), b = y.g(k, j); if (cero(a) || cero(b)) continue; const t = mulU(a, b); s = s === null ? t : sumaU(s, t); } o.s(i, j, s === null ? 0 : s); } return o; }
