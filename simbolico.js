@@ -151,7 +151,7 @@
       case 'id': if (matNum(a, c)) return matNum(a, c); return c.env.l && a.n in c.env.l && esMatL(c.env.l[a.n], c, 0) ? matCod(c.env.l[a.n], c) : T(a, c);
       case 'mat': return '(vector ' + a.rows.map((r) => '(vector ' + r.map((x) => T(x, c)).join(' ') + ')').join(' ') + ')';
       case 'neg': return '(* -1 ' + matCod(a.a, c) + ')';
-      case 'bin': { const op = { '+': '+', '-': '-', '*': '*', imp: '*', '/': '/' }[a.op]; return op ? '(' + op + ' ' + matCod(a.a, c) + ' ' + matCod(a.b, c) + ')' : T(a, c); }
+      case 'bin': { const op = { '+': '+', '-': '-', '*': '*', imp: '*', '/': '/' }[a.op]; if (!op) return T(a, c); const ca = matCod(a.a, c), cb = matCod(a.b, c); if (op === '*' && esMatL(a.a, c, 0) && esMatL(a.b, c, 0)) { const dim = (q) => /^\((\d+) (\d+)\)$/.exec(lisp("(let ((x (meval '" + q + "))) (if (and (vectorp x) (> (length x) 0) (vectorp (aref x 0))) (list (length x) (length (aref x 0))) nil))")), ma = dim(ca), mb = dim(cb); if (ma && mb && ma[2] !== mb[1] && ma[2] === '1' && ma[1] === mb[1]) return '(* (mtransp ' + ca + ') ' + cb + ')'; } return '(' + op + ' ' + ca + ' ' + cb + ')'; }          // columna·matriz dentro de una fórmula guardada (N = base·C⁻¹ y luego N·[1; 1; 1]): fila·matriz, como en T
       case 'call': if (MOTOR_MAT[a.f] && a.f !== 'det' && a.args.length === 1) return lisp(MOTOR_MAT[a.f] + matrizMotor(a.args[0], c, a.f === 'transpose') + ')'); return T(a, c);
     }
     return T(a, c);

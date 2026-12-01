@@ -77,6 +77,26 @@
     }
     return c.join('');
   }
+  // «[1 x y]» / «[1 0 0; 1 1 0]» (elementos separados por ESPACIOS, como se escribe en Hekatan LISP) → «[1, x, y]»: antes la línea
+  // caía a «Bloque Hekatan LISP» (crudo). Regla de Hekatan LISP: «12 -6» es una RESTA (un signo tras espacio es operador), así que
+  // solo se pone coma entre dos términos (letra/número/)/] seguido de letra/número/(/[); filas que ya llevan comas no se tocan.
+  function espaciosAComas(s) {
+    const c = s.split(''), pila = [], pares = []; let enCad = false;
+    for (let i = 0; i < s.length; i++) { const k = s[i]; if (k === '"') enCad = !enCad; if (enCad) continue; if (k === '[') pila.push(i); else if (k === ']' && pila.length) pares.push([pila.pop(), i]); }
+    for (const [a, z] of pares) {
+      if (/^\[[A-Za-zµ°][^\]\[\s,;]*\]$/.test(s.slice(a, z + 1))) continue;          // «[m]», «[kN/m]»: unidad, no vector
+      let prof = 0, fila0 = a + 1; const filas = [];
+      for (let i = a + 1; i <= z; i++) { const k = s[i]; if ('([{'.includes(k)) prof++; else if (')]}'.includes(k) && i < z) prof--; else if (prof === 0 && (k === ';' || i === z)) { filas.push([fila0, i]); fila0 = i + 1; } }
+      for (const [f0, f1] of filas) {
+        let p = 0, coma = false; for (let i = f0; i < f1; i++) { const k = s[i]; if ('([{'.includes(k)) p++; else if (')]}'.includes(k)) p--; else if (p === 0 && k === ',') coma = true; }
+        if (coma) continue;
+        p = 0;
+        for (let i = f0; i < f1; i++) { const k = s[i]; if ('([{'.includes(k)) p++; else if (')]}'.includes(k)) p--;
+          else if (p === 0 && /\s/.test(k) && i > f0 && /[\p{L}\p{N}_)\].'′]/u.test(s[i - 1])) { let j = i; while (j < f1 && /\s/.test(s[j])) j++; if (j < f1 && /[\p{L}\p{N}_(\[.]/u.test(s[j])) { c[i] = ','; } i = j - 1; } }
+      }
+    }
+    return c.join('').replace(/,(?=\S)/g, (m, o, t) => m);
+  }
   function lineaLisp(l) {
     const md = /\s*@@\((.*)\)\s*$/.exec(l); if (md) l = l.slice(0, md.index) + " '" + md[1].trim();          // «@@(descripción)» = comentario gris
     let enCad = false, k = -1;
@@ -84,7 +104,7 @@
     let cod = k >= 0 ? l.slice(0, k) : l; const com = k >= 0 ? l.slice(k + 1) : null;
     cod = cod.replace(/·/g, '*').replace(RxUnidad, '');
     if (cod.includes('{')) cod = traduceLlaves(cod);
-    if (cod.includes('[')) cod = vectoresColumna(cod);
+    if (cod.includes('[')) cod = vectoresColumna(espaciosAComas(cod));
     return com !== null ? cod.replace(/\s+$/, '') + ' % ' + com.trim() : cod;
   }
   const GR = { alpha: 'α', beta: 'β', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', kappa: 'κ', mu: 'μ', nu: 'ν', xi: 'ξ', rho: 'ρ', sigma: 'σ', tau: 'τ', phi: 'φ', psi: 'ψ', omega: 'ω' };
@@ -189,6 +209,12 @@
           }
         }
         if (t.startsWith('#|')) while (i < lin.length && lin[i].trimStart().startsWith('#|')) { txt.push(lin[i].replace(/\s+$/, '')); i++; }
+        if (t.startsWith('#|')) {          // «#| …» = texto preformateado de Hekatan LISP (tal cual, letra fija): se DIBUJA como texto, no como bloque crudo
+          const esc = (q) => q.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const cuerpo = txt.map((q) => q.trimStart().replace(/^#\|\s?/, ''));
+          const NL = String.fromCharCode(10);
+          items.push({ t: 'texto', text: cuerpo.join(NL), html: '<span style="font-family:Consolas,monospace;white-space:pre">' + esc(cuerpo.join(NL)) + '</span>', pre: txt.join(NL), oculto: oculto || undefined }); cuenta('#| (texto)'); continue;
+        }
         let cierre = Cierres[nombre] || null; if (!cierre && nombre === 'anim' && /^#anim\s*\(/.test(t)) cierre = '#finanim';
         if (cierre) while (i < lin.length) { const q = lin[i].replace(/\s+$/, ''); txt.push(q); i++; if (q.trim() === cierre) break; }
         cuenta('#' + nombre); raw(txt.join('\n'), oculto); continue;
@@ -234,6 +260,7 @@
         const cg = adiff(String(x.codigo || '').trim()).replace(/\s*==\s*/g, ' = ').replace(/^fplot\s*\((.*)\[\s*([^\],]+?)\s*[, ]\s*([^\],]+?)\s*\]\s*\)\s*$/, 'fplot($1[$2 $3])');
         o.push((pend.anim ? '#anim ' : '#slider ') + cg + ', ' + pend.nombre + ' = ' + pend.min + ':' + (pend.paso || pend.anim ? pend.inc + ':' : '') + pend.max); pend = null; ultNom = null; ultEq = -1; return;
       }
+      if (x.t === 'texto' && x.pre) { o.push(String(x.pre).replace(/\s+$/, '')); return; }          // «#| …» vuelve tal cual
       if (x.t === 'texto' || x.t === 'parrafo') {
         const t = unaLinea(x.t === 'texto' ? (x.fuente || (x.html && !x.titulo ? dehtml(x.html) : x.text)) : prm(x.seg || [])); if (!t) return;
         if (x.mismaLinea && x.t === 'texto' && !x.titulo && ultEq >= 0 && ultEq === o.length - 1 && !o[ultEq].includes('\n')) { if (!o[ultEq].endsWith("'" + t)) o[ultEq] += " '" + t; return; }          // «f = ... 'nota»: la nota va al final de la linea de la formula
