@@ -157,6 +157,7 @@
   const ring = (c, x, y) => { c.lineWidth = 2.4; c.strokeStyle = '#000'; c.beginPath(); c.arc(x, y, 6, 0, 7); c.stroke(); c.lineWidth = 1.1; c.strokeStyle = '#fff'; c.beginPath(); c.arc(x, y, 6, 0, 7); c.stroke(); };
   const vert = (c, x, y0, y1) => { c.strokeStyle = 'rgba(20,20,20,.65)'; c.lineWidth = 1; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke(); c.setLineDash([]); };
   function globo(c, lineas, x, y, W, H) {
+    if (window.HK && HK.lupa && HK.lupa.texto(lineas)) return;          // con el dedo: globo ENCIMA del dedo (lupa.js), no aquí debajo
     c.font = '11px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; const w = Math.max(...lineas.map((t) => c.measureText(t).width)) + 12, h = lineas.length * 15 + 8;
     let gx = x + 12, gy = y + 12; if (gx + w > W - 2) gx = x - 12 - w; if (gy + h > H - 2) gy = y - 12 - h; gx = Math.max(2, gx); gy = Math.max(2, gy);
     c.fillStyle = 'rgba(255,255,255,.92)'; c.strokeStyle = '#555'; c.lineWidth = 1; c.beginPath(); c.rect(gx, gy, w, h); c.fill(); c.stroke();

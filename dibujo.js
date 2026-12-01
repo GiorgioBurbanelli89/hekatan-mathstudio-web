@@ -406,15 +406,18 @@
         for (const h of d) { const dx = (h[0] - q.x) * sc, dy = (h[1] - q.y) * sc, dd = dx * dx + dy * dy; if (dd < bd && dd <= r * r) { bd = dd; best = h; } }
       }
       if (!best) { off(); return; }
+      if (window.HK && HK.lupa && HK.lupa.texto(best[2])) { if (tip) tip.style.display = 'none'; }          // con el dedo: globo encima del dedo (lupa.js)
+      else {
       const t = T(); t.textContent = best[2]; t.style.display = 'block';
       const w = t.offsetWidth, h2 = t.offsetHeight; let L = e.clientX + 14, Tp = e.clientY + 14;
       if (L + w > window.innerWidth - 4) L = Math.max(2, e.clientX - w - 14); if (Tp + h2 > window.innerHeight - 4) Tp = Math.max(2, e.clientY - h2 - 14);
       t.style.left = L + 'px'; t.style.top = Tp + 'px';
+      }
       if (!mk || mk.parentNode !== s) { if (mk && mk.parentNode) mk.parentNode.removeChild(mk); mk = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); mk.setAttribute('style', 'fill:none;stroke:#c00;pointer-events:none'); s.appendChild(mk); }
       mk.setAttribute('cx', best[0]); mk.setAttribute('cy', best[1]); mk.setAttribute('r', 4 / sc); mk.style.strokeWidth = (1.6 / sc) + 'px';          // (antes aquí un off() escondía el valor recién puesto: con el ratón lo reponía el siguiente pointermove, con un TOQUE no hay siguiente)
     };
     document.addEventListener('pointermove', mueve);
-    document.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') mueve(e); });          // CELULAR: un toque sobre el dibujo muestra el valor (el dedo no genera pointermove si no se arrastra)
+    document.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && !(window.HK && HK.lupa)) mueve(e); });          // CELULAR: un toque muestra el valor (con lupa.js lo hace la lupa: tocar, o mantener y arrastrar)
     document.documentElement.addEventListener('mouseleave', () => { if (window.HK && HK.tactil && HK.tactil.reciente()) return; off(); });          // tras un toque el navegador manda un «mouseleave» falso: no borra el valor recién tocado
   })();
 

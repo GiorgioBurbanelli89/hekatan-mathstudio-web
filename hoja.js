@@ -305,6 +305,7 @@
   // ---------------------------------------------------------------- hover de las gráficas (como el WPF): globo con los valores bajo el cursor
   const fv = (v) => marcaTxt(v);
   function globo(c, lineas, x, y, W, H) {
+    if (HK.lupa && HK.lupa.texto(lineas)) return;          // con el dedo el globo va ENCIMA del dedo (lupa.js), no aquí debajo
     c.font = '11px sans-serif'; const w = Math.max(...lineas.map((t) => c.measureText(t).width)) + 12, h = lineas.length * 15 + 8;
     let gx = x + 12, gy = y + 12; if (gx + w > W - 2) gx = x - 12 - w; if (gy + h > H - 2) gy = y - 12 - h; gx = Math.max(2, gx); gy = Math.max(2, gy);
     c.fillStyle = 'rgba(255,255,255,.92)'; c.strokeStyle = '#555'; c.lineWidth = 1; c.beginPath(); c.rect(gx, gy, w, h); c.fill(); c.stroke();
@@ -355,7 +356,7 @@
     if (!r.graf) { r.el.classList.remove('conGraf', 'soloGraf'); if (r.gel) { r.gel.remove(); r.gel = null; } if (r.hov) { r.hov.remove(); r.hov = null; } r.hv = null; return; }
     r.el.classList.add('conGraf'); r.el.classList.toggle('soloGraf', r.ed !== activo); r.hv = null; limpiaHover(r);          // con gráfica: en una fila con otras piezas se coloca AL LADO (estilo.css)
     if (!r.gel) {
-      r.gel = document.createElement('canvas'); r.el.appendChild(r.gel);
+      r.gel = document.createElement('canvas'); r.gel.className = 'hk-graf'; r.el.appendChild(r.gel);
       r.gel.title = 'Arrastra la esquina inferior derecha para cambiar el ancho y el alto · en 3D: arrastra para girar, rueda para zoom, doble clic para restablecer';
       let arr = null;          // órbita de las gráficas 3D, como OrbitControls de Three.js
       r.gel.addEventListener('mousedown', (e) => { if (!(r.graf && (r.graf.tipo === 'sup' || r.graf.tipo === 'esc3'))) return; arr = { x: e.clientX, y: e.clientY }; e.preventDefault(); });
