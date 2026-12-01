@@ -221,5 +221,9 @@
 "216 SAP2000 verificacion 2-012 con el Shell-Thick - placa anular gruesa con el elemento grueso de SAP2000 y ETABS contra el DSE de Wilson y Roark.lisp",
 "217 Secuencia constructiva - por que la viga de arriba cambia de signo, acortamiento de columnas por etapas, 6EI delta sobre L2 y Struct contra ETABS.lisp",
 "218 Soldaduras - filete, ranura de penetracion completa y parcial, tapon y ranura alargada - garganta, resistencia AISC J2, dibujo 3D y soldadura por elementos finitos.lisp",
-"219 Soldadura de filete contra penetracion completa (CJP) - garganta 0.707w contra espesor t, AISC J2 y tensiones por elementos finitos.lisp"
+"219 Soldadura de filete contra penetracion completa (CJP) - garganta 0.707w contra espesor t, AISC J2 y tensiones por elementos finitos.lisp",
+"220 Placa DKQ de Batoz y Tahar paso a paso - serendipidad, Kirchhoff discreto en los lados, B, Gauss 2x2, K de 12x12, modos rigidos y patch test.lisp",
+"221 Membrana ITW 1990 con giro de Allman - simbolos, Gauss 3x3, penalizacion, condensacion de la burbuja, K de 12x12, modos rigidos y patch test.lisp",
+"222 Placa MITC4 de Bathe y Dvorkin paso a paso - cortante covariante en 4 puntos de atadura, sin bloqueo, K de 12x12, modos rigidos y patch test.lisp",
+"223 Membrana Q4 con modos incompatibles de Wilson y la correccion de Taylor - J del centro y dJ0 sobre dJ, condensacion, K de 8x8 y patch test.lisp"
 ]
