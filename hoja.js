@@ -649,7 +649,7 @@
   }, true);
   document.addEventListener('keydown', (e) => {
     if (!activo || enTexto()) return; const r = eqs().find((x) => x.ed === activo); if (!r) return;
-    if (e.key === 'Enter' && !e.ctrlKey && !e.altKey) { e.preventDefault(); const f = r.el.closest('.fila'); insertaDespues(f, nuevaEq('')); return; }
+    if (e.key === 'Enter' && !e.ctrlKey && !e.altKey) { e.preventDefault(); const f = r.el.closest('.fila'); aqui(f, () => nuevaEq('')); return; }
     if (e.key === 'Tab') { e.preventDefault(); if (e.shiftKey) salta(r, -1); else { const l = eqs(), nx = l[l.indexOf(r) + 1]; if (nx && !nx.ed.texto() && !r.el.nextElementSibling) salta(r, 1); else eqMisma(r); } }          // Tab: ecuación nueva en la MISMA línea (como el WPF); Mayús+Tab salta a la anterior
   });
   function eqMisma(r) {
@@ -844,8 +844,8 @@
     const filas = [...hoja.querySelectorAll(':scope > .fila')], arriba = filaRef || filas.filter((fl) => fl.getBoundingClientRect().bottom <= e.clientY).pop() || null;
     let n = reg.find((r) => r.huecoAuto && r.t === 'eq' && r.ed.fila.length === 0 && r.el.parentElement && r.el.parentElement.children.length === 1);          // solo se reutiliza una vacía que esté SOLA en su línea (si comparte línea con otro nodo, moverla arrastraría esa línea entera)
     limpiaHuecos(n);
-    if (!n) { n = nuevaEq(''); n.huecoAuto = true; n.el.classList.add('hueco'); }
-    insertaDespues(arriba, n);
+    if (!n) { n = sinSaltar(() => nuevaEq('')); n.huecoAuto = true; n.el.classList.add('hueco'); }          // nuevaEq la crea AL FINAL y la desplaza a la vista: sin sinSaltar, un clic arriba (p. ej. sobre el título) mandaba la hoja al final
+    sinSaltar(() => insertaDespues(arriba, n));
     n.el.style.left = ''; n.el.style.marginTop = '';
     const z = Z0, hr = H0, sx = celda(e.clientX, hr.left, z), sy = celda(e.clientY, hr.top, z);
     const rx = sx === null ? (e.clientX - hr.left) / z : sx, ry = sy === null ? (e.clientY - hr.top) / z + 10 : sy + 20;
@@ -903,11 +903,13 @@
     const y = e.clientY, filas = [...hoja.querySelectorAll(':scope > .fila')]; let ref = null;
     for (const f of filas) if (f.getBoundingClientRect().bottom <= y + 2) ref = f;
     const m = document.createElement('div'); m.className = 'ctx'; m.style.left = e.clientX + 'px'; m.style.top = e.clientY + 'px';
-    for (const [t, fn] of [['Ecuación aquí', () => insertaDespues(ref, nuevaEq(''))], ['Texto aquí', () => insertaDespues(ref, nuevoTxt('Texto…'))], ['Deslizador aquí', () => { const n = prompt('Nombre del deslizador', 'a'); if (n) { agregaSlider(n, 0, 10, 1, 0.1); insertaDespues(ref, reg[reg.length - 1]); resolver(); } }]]) {
+    for (const [t, fn] of [['Ecuación aquí', () => aqui(ref, () => nuevaEq(''))], ['Texto aquí', () => aqui(ref, () => nuevoTxt('Texto…'))], ['Deslizador aquí', () => { const n = prompt('Nombre del deslizador', 'a'); if (n) { agregaSlider(n, 0, 10, 1, 0.1); insertaDespues(ref, reg[reg.length - 1]); resolver(); } }]]) {
       const b = document.createElement('button'); b.textContent = t; b.onmousedown = (ev) => ev.preventDefault(); b.onclick = () => { cierraCtx(); fn(); }; m.appendChild(b);
     }
     document.body.appendChild(m); menuCtx = m;
   });
+  function sinSaltar(fn) { const st = area ? area.scrollTop : 0, sl = area ? area.scrollLeft : 0; const r = fn(); if (area) { area.scrollTop = st; area.scrollLeft = sl; } return r; }          // crea/mueve una región SIN desplazar la hoja (nuevaEq/nuevoTxt la añaden al final y hacen scrollIntoView/focus)
+  function aqui(ref, crear) { const r = sinSaltar(crear); sinSaltar(() => insertaDespues(ref, r)); if (r && r.el) r.el.scrollIntoView({ block: 'nearest' }); return r; }          // región nueva EN su sitio (tras la fila ref) y a la vista, sin pasar por el final de la hoja
   function insertaDespues(ref, r) {          // mueve la región recién creada justo después de la fila de referencia (y en el orden de cálculo)
     if (!r) return; const fila = r.el.parentElement.classList.contains('grupo') ? r.el.parentElement.parentElement : r.el.parentElement;
     if (ref) hoja.insertBefore(fila, ref.nextSibling); else hoja.insertBefore(fila, hoja.firstChild);
