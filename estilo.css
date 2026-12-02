@@ -384,8 +384,10 @@ body.tema-mathcad { --papel:#FFFFFF; }          /* hoja de un .mcdx: papel blanc
 body:not(.movil) #menu, body:not(.movil) #pestanas { flex-wrap:nowrap; }
 body:not(.movil) #menu > *, body:not(.movil) #pestanas > button { flex:none; white-space:nowrap; }
 body:not(.movil) #pestanas { overflow:hidden; align-items:flex-end; }
-#hk-plegar { margin-left:auto !important; border:0 !important; background:none !important; font-size:13px; color:#445; padding:3px 10px !important; }
-#hk-plegar:hover { color:var(--azul); background:var(--hover) !important; }
+#m-lectura { margin-left:auto; }
+#hk-plegar > span, #m-lectura > span { border:1px solid var(--borde); border-radius:4px; margin:2px 3px; padding:2px 9px; background:#fff; cursor:pointer; }
+#hk-plegar:hover > span, #m-lectura:hover > span { background:var(--sel); }
+body.movil #hk-plegar { display:none; }
 #menu > .hk-mas .hk-mas-pop { left:auto; right:0; min-width:230px; }
 #menu > .hk-mas .hk-mas-pop > .mi > span { padding:5px 16px; }
 #menu > .hk-mas .hk-mas-pop > .mi .sub { left:auto; right:100%; top:0; }
@@ -402,5 +404,5 @@ body:not(.movil) #estado #motor { flex:none; }
 body.lectura #titulo, body.lectura #menu, body.lectura #pestanas, body.lectura #cinta, body.lectura #barra-movil { display:none !important; }
 body.lectura #estado #msg, body.lectura #estado #motor { display:none; }
 body.lectura #estado { justify-content:center; }
-#hk-salir-lectura { display:none; position:fixed; top:8px; right:14px; z-index:80; border:1px solid var(--borde); background:#fff; border-radius:14px; padding:4px 12px; font:12px Segoe UI, sans-serif; cursor:pointer; opacity:.85; }
+#hk-salir-lectura { display:none; position:fixed; top:10px; right:18px; z-index:80; border:1px solid #9aa5b5; background:#fff; border-radius:16px; padding:6px 14px; font:600 13px Segoe UI, sans-serif; color:var(--azul); cursor:pointer; box-shadow:0 2px 8px #0003; }
 body.lectura #hk-salir-lectura { display:block; }

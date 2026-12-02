@@ -8,11 +8,11 @@
   let pleg = lee(); if (pleg === null) pleg = innerWidth < 1400;          // ventana estrecha: plegada por defecto (lo que el usuario elija se recuerda)
 
   // ---- botón ▴/▾ al final de las pestañas
-  const bt = document.createElement('button'); bt.id = 'hk-plegar'; bt.type = 'button';
+  const bt = document.createElement('div'); bt.id = 'hk-plegar'; bt.className = 'mi sola'; bt.innerHTML = '<span></span>';          // en la barra de menú, junto a «📖 Lectura»: se ve
   bt.addEventListener('mousedown', (e) => e.preventDefault());
   bt.onclick = (e) => { e.stopPropagation(); pleg = !pleg; guarda(pleg); B.classList.remove('cinta-flotante'); aplica(); };
   function aplica() {
-    bt.textContent = pleg ? '▾' : '▴'; bt.title = pleg ? 'Mostrar la cinta (Ctrl+F1)' : 'Plegar la cinta: quedan solo las pestañas (Ctrl+F1)';
+    bt.firstChild.textContent = pleg ? 'Mostrar cinta ▾' : 'Ocultar cinta ▴'; bt.title = pleg ? 'Mostrar la cinta (Ctrl+F1)' : 'Plegar la cinta: quedan solo las pestañas (Ctrl+F1)';
     B.classList.toggle('cinta-plegada', pleg && !movil()); if (!pleg) B.classList.remove('cinta-flotante');
     requestAnimationFrame(ajustaTodo);
   }
@@ -45,11 +45,11 @@
     }
     const pop = cont.id === 'menu' ? mas.querySelector('.hk-mas-pop') : mas._pop;
     [...pop.children].forEach((c) => cont.insertBefore(c, mas));          // todo vuelve a su sitio y se mide otra vez
-    const fijo = cont.querySelector(':scope > #hk-plegar'); if (fijo) cont.appendChild(fijo);
+    const fijos = [...cont.querySelectorAll(':scope > #m-lectura, :scope > #hk-plegar')]; fijos.forEach((f) => cont.appendChild(f));          // «📖 Lectura» y «Ocultar cinta» siempre a la vista
     mas.style.display = 'none';
-    const hijos = () => [...cont.children].filter((c) => c !== mas && c.id !== 'hk-plegar' && c.style.display !== 'none');
+    const hijos = () => [...cont.children].filter((c) => c !== mas && !fijos.includes(c) && c.style.display !== 'none');
     if (cont.scrollWidth <= cont.clientWidth + 1) return;
-    mas.style.display = ''; if (fijo) cont.appendChild(fijo);
+    mas.style.display = ''; fijos.forEach((f) => cont.appendChild(f));
     const l = hijos(); for (let k = l.length - 1; k >= 0 && cont.scrollWidth > cont.clientWidth + 1; k--) { if (l[k].classList.contains('sel')) continue; pop.prepend(l[k]); }
   }
   function ajustaTodo() { ajusta($('menu')); ajusta($('pestanas')); }
@@ -71,7 +71,7 @@
 
   function arranca() {
     if (!$('pestanas') || !$('menu')) return;
-    $('pestanas').appendChild(bt); $('menu').appendChild(lec); document.body.appendChild(sal);
+    $('menu').appendChild(lec); $('menu').appendChild(bt); document.body.appendChild(sal);
     aplica();
     // hoja de un .mcdx (tema «mathcad»): la cinta se pliega para comparar con Mathcad (sin guardar la preferencia)
     let temaAntes = B.classList.contains('tema-mathcad'); new MutationObserver(() => { const t = B.classList.contains('tema-mathcad'); if (t && !temaAntes && !pleg) { pleg = true; aplica(); } temaAntes = t; }).observe(B, { attributes: true, attributeFilter: ['class'] });          // solo cuando se ABRE una hoja de Mathcad
