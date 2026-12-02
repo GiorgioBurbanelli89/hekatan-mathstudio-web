@@ -428,9 +428,10 @@
     if (tipo === 'evalua') { for (let i = f.length - 1; i >= 0; i--) if (f[i].t === 'c' && f[i].s === '=') { f[i]._tint = 'evalua'; if (vis) f[i]._vis = vis; return; } }
     else for (let i = 0; i < f.length; i++) if (f[i].t === 'c' && (f[i].s === '=' || f[i].s === '≔')) { f[i]._tint = 'define'; return; }
   }
-  function valorRes(v) {
+  const valorRes = (v) => valorRes0(v);
+  function valorRes0(v) {
     if (HK.M.esM(v)) {
-      if (v.r === 1 && v.c === 1) return valorRes(v.a[0]);
+      if (v.r === 1 && v.c === 1) return valorRes0(v.a[0]);
       if (v.a.every((q) => typeof q === 'number')) {          // a la VISTA, el ruido de redondeo es 0 (B·B⁻¹ = I y no 1.11E-16; LISP es exacto): |v| < 1e-12·máx|entrada|
         const mx = v.a.reduce((s, q) => Math.max(s, Math.abs(q)), 0), tol = 1e-12 * (mx || 1);
         if (v.a.some((q) => q !== 0 && Math.abs(q) < tol)) v = new HK.M.Mat(v.r, v.c, v.a.map((q) => Math.abs(q) < tol ? 0 : q));
@@ -500,6 +501,7 @@
     }, 0)));
   }
   let calcManual = false;
+  const conCadena = (a) => !!a && typeof a === 'object' && (a.t === 'str' || ['a', 'b'].some((k) => a[k] && conCadena(a[k])) || (a.args || []).some(conCadena) || (a.terms || []).some(conCadena));
   function resolver(forzar) {
     if (calcManual && !forzar) return;          // «Celdas a mano»: solo se calcula al ejecutar
     reg.sort((a, b) => (a === b || !a.el || !b.el) ? 0 : (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);          // las fórmulas dentro de un párrafo van en el orden del documento
@@ -509,6 +511,7 @@
     agrupaProgramas();          // for / while / if … end tecleados fila por fila en nodos
     function paso(r) {          // el cálculo de UNA fila (sale aparte para que tic … toc pueda repetir el tramo)
       const txt = r.ed.texto();
+      const valorRes = (v) => valorRes0(r.uSal && v !== null && typeof v === 'object' ? HK.convierte(v, HK.evalua(HK.parse(r.uSal), env)) : v);          // «unidad» de la fila: el resultado se muestra en esa unidad (como el unitOverride de Mathcad)
       let s; try { s = HK.sentencia(txt); } catch (e) { s = { k: 'vacia' }; }
       try {
         if (s.k === 'simb') r.ed.resultado = { sim: '→', fila: HK.aFilas(sim(s.e)) };          // expr →  : evaluación simbólica
@@ -520,6 +523,7 @@
         else if ((s.k === 'muestra' || s.k === 'expr') && s.e.t === 'call' && HK.graf2 && HK.graf2.TIPOS[s.e.f]) { r.graf = HK.graf2.calcula(s.e.f, s.e.args, env); }          // friemann, fgauss, fgauss2d, fvolumen, fvoxeles
         else if ((s.k === 'muestra' || s.k === 'expr') && s.e.t === 'call' && (s.e.f === 'fmapa' || s.e.f === 'fsuperficie')) { r.graf = { tipo: s.e.f === 'fmapa' ? 'mapa' : 'sup', d: malla2(s.e.args, env) }; }
         else if ((s.k === 'muestra' || s.k === 'expr') && s.e.t === 'call' && s.e.f === 'mapa' && (s.e.args.length === 1 || s.e.args.length === 3)) { r.graf = { tipo: 'mapa', d: mapaMatriz(s.e.args, env) }; r.ed.resultado = { kind: 'val', texto: 'mapa  ' + marcaTxt(r.graf.d.mn) + ' … ' + marcaTxt(r.graf.d.mx), cu: -1 }; }          // mapa(M [, a, b]): la matriz de resultados (i = x, j = y)
+        else if (s.k === 'expr' && conCadena(s.e)) { try { const v = HK.evalua(s.e, env); if (s.e.t !== 'str') r.ed.resultado = valorRes(v); } catch (e) { if (e.pesado) throw e; } }          // línea con texto entre comillas (docstring, curvas(…, "N1")): solo enseña algo si se puede calcular; si no, nada (como antes de admitir cadenas)
         else if (s.k === 'expr' && r.modo !== 1 && r.auto && !r.editado && !HK.simb.tieneSimb(s.e)) {          // solo filas cargadas de un .hmath y sin tocar          // fila numérica con solo una expresión («u», «dif»): muestra su valor, como en escritorio
           try { r.ed.resultado = valorRes(HK.evalua(s.e, env)); } catch (e) { if (!/^indef:/.test(e.message)) throw e; r.ed.resultado = { sim: '=', fila: HK.aFilas(sim(s.e)) }; }
         } else if (s.k === 'expr' && r.modo === 1 && r.auto && !r.editado) {          // fila simbólica: «expr» → resultado con flecha
@@ -965,7 +969,10 @@
         let comentario = null;
         todas.forEach((l, i) => {
           const mc = /\s%\s(.*)$/.exec(l); if (mc) { l = l.slice(0, mc.index); if (!esProg && !it.oculto) comentario = mc[1]; }          // «expr % comentario»: el comentario va en gris, en la misma línea
+          let uS = todas.length === 1 && typeof it.unidad === 'string' && /^'[A-Za-zµμΩ°%Å'^*\/()0-9.\s-]+$/.test(it.unidad.trim()) ? it.unidad.trim() : null;          // «unidad»: unidad de salida de la fila
+          { const mu = /^(.*=)\s*('[A-Za-zµμΩ°%Å][A-Za-zµμΩ°%Å'^*\/()0-9.\s-]*)$/.exec(l); if (!uS && mu && /[^=<>!]=[^=]/.test(mu[1].slice(0, -1)) && !/\s%\s/.test(l)) { l = mu[1]; uS = mu[2].trim(); } }          // «x = expr = 'cm^2» tecleado
           const sil = /;\s*$/.test(l), r = agregaEq(l.trim().replace(/;\s*$/, ''), { modo: it.modo, grupo, oculto: it.oculto });
+          if (uS) r.uSal = uS;
           r.original = it; r.sil = sil; r.auto = true; if (esProg) { r.prog = it; r.ed.sangria = (l.match(/^\s*/)[0].length) * 2; r.el.style.marginLeft = r.ed.sangria * 5 + 'px'; }
         });
         if (comentario) { const tc = agregaTxt(comentario, false, 1, true); tc.el.contentEditable = 'true'; tc.el.classList.add('nota'); }          // nota de Hekatan LISP («x = 8 'centro…»): pegada a su ecuación, como el WPF
@@ -1033,7 +1040,7 @@
       else if (r.t === 'raw') emp(r, { t: 'raw', text: r.ta.value, ...(r.oculto ? { oculto: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
       else if (r.enTexto) continue;          // ya va dentro de su párrafo
       else if (!r.editado && r.original && r.original.t === 'eq' && !origTocado.has(r.original)) { if (!origYa.has(r.original)) { origYa.add(r.original); const o = Object.assign({}, r.original); delete o.mismaLinea; delete o.dx; delete o.dy; if (mismaLineaDe(r)) o.mismaLinea = true; emp(r, o); } }
-      else emp(r, { t: 'eq', codigo: codigoWpf(r.editado || !r.codigo ? r.ed.texto() : r.codigo), modo: r.modo, ...(r.oculto ? { oculto: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
+      else emp(r, { t: 'eq', codigo: codigoWpf(r.editado || !r.codigo ? r.ed.texto() : r.codigo), modo: r.modo, ...(r.uSal ? { unidad: r.uSal } : {}), ...(r.oculto ? { oculto: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
     }
     const lisp = document.body.classList.contains('lisp');          // el estilo de Hekatan LISP viaja con la hoja (como el WPF)
     return JSON.stringify({ formato: 'hmath 1', eq: lisp && HK.app && HK.app.getEq ? HK.app.getEq() : 14, txt: lisp && HK.app && HK.app.getTxt ? HK.app.getTxt() : 16, gap: 6, fmt: 0, ...(lisp ? { estilo: 'lisp' } : {}), ...(numHoja ? { numerico: true } : {}), items }, null, 1);

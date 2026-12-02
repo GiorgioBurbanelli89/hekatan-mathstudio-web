@@ -5,6 +5,7 @@
     while (i < s.length) {
       const c = s[i];
       if (/\s/.test(c)) { i++; continue; }
+      if (c === '"' || c === '“') { const j = s.indexOf(c === '"' ? '"' : '”', i + 1); if (j > i) { t.push({ k: 'str', s: s.slice(i + 1, j) }); i = j + 1; continue; } }          // cadena de texto: "Ok"
       let m = /^\d+(\.\d+)?([eE][+-]?\d+)?|^\.\d+/.exec(s.slice(i));
       if (m) { t.push({ k: 'num', s: m[0] }); i += m[0].length; continue; }
       m = /^'([A-Za-zµμΩ°%Å]+)/.exec(s.slice(i));          // unidad: SIEMPRE con apóstrofo ('kN, 'm^2, 10'kN)
@@ -90,6 +91,7 @@
       if (!q) throw new Error('expresión incompleta');
       if (q.k === 'num') return { t: 'num', s: q.s, v: parseFloat(q.s) };
       if (q.k === 'unit') return { t: 'unit', n: q.s };
+      if (q.k === 'str') return { t: 'str', s: q.s };
       if (q.k === 'id') {
         if (isOp('(')) {
           nx(); const args = [];
@@ -183,6 +185,7 @@
     return HK.U.aUnidad(x, d);
   }
   function igual(x, y) {          // Igual del WPF: tolerancia relativa 1e-9
+    if (typeof x === 'string' || typeof y === 'string') return x === y;          // cadenas: iguales si el texto es el mismo
     if (esQ(x) || esQ(y)) return HK.U.igual(x, y);
     if (HK.M && HK.M.esM(x) && HK.M.esM(y)) return x.r === y.r && x.c === y.c && x.a.every((v, i) => igual(v, y.a[i]));
     if (typeof x === 'number' && typeof y === 'number') return Math.abs(x - y) <= 1e-9 * Math.max(1, Math.max(Math.abs(x), Math.abs(y)));
@@ -204,6 +207,7 @@
     switch (a.t) {
       case 'num': return a.v;
       case 'unit': return HK.U.de(a.n);
+      case 'str': return a.s;
       case 'paren': return evalua(a.a, env);
       case 'neg': return HK.M ? HK.M.neg(evalua(a.a, env)) : -evalua(a.a, env);
       case 'not': return verdad(evalua(a.a, env)) ? 0 : 1;
@@ -291,6 +295,7 @@
   }
   function fmt(v) {
     if (esQ(v)) { HK.U.cifras = HK.cifras || 6; return HK.U.texto(v); }
+    if (typeof v === 'string') return '“' + v + '”';          // resultado de texto («Ok»), entre comillas como Mathcad
     if (typeof v !== 'number' || !isFinite(v)) return String(v);
     if (Number.isInteger(v) && Math.abs(v) < 1e15) return String(v);
     const a = Math.abs(v);
@@ -321,7 +326,8 @@
     switch (a.t) {
       case 'num': return chars(a.s);
       case 'id': return idRow(a.n);
-      case 'unit': return [{ t: 'c', s: a.n, un: 1 }];          // unidad: un solo nodo (se dibuja en teal; en texto lleva apóstrofo)
+      case 'unit': return [{ t: 'c', s: a.n, un: 1 }];
+      case 'str': return [{ t: 'c', s: '“' + a.s + '”', str: 1 }];          // cadena: un solo nodo; en texto vuelve con comillas rectas          // unidad: un solo nodo (se dibuja en teal; en texto lleva apóstrofo)
       case 'paren': return [{ t: 'paren', r: aFilas(a.a) }];
       case 'colon': return chars(':');
       case 'range': return aFilas(a.a).concat([ch(':')], a.st ? aFilas(a.st).concat([ch(':')]) : [], aFilas(a.b));
@@ -385,7 +391,7 @@
     let s = '';
     for (const it of r) {
       switch (it.t) {
-        case 'c': if (it.un) { s += "'" + it.s; break; } s += it.s === '·' ? '*' : it.s === '−' ? '-' : it.s === '≔' ? '=' : it.s === '≤' ? '<=' : it.s === '≥' ? '>=' : it.s === '≠' ? '!=' : it.s === '′' ? "'" : it.s; break;
+        case 'c': if (it.un) { s += "'" + it.s; break; } if (it.str) { s += '"' + it.s.replace(/^“|”$/g, '') + '"'; break; } s += it.s === '·' ? '*' : it.s === '−' ? '-' : it.s === '≔' ? '=' : it.s === '≤' ? '<=' : it.s === '≥' ? '>=' : it.s === '≠' ? '!=' : it.s === '′' ? "'" : it.s; break;
         case 'bigop': {
           const cu = filasATexto(it.body);
           if (it.s === '∫') { const lo = filasATexto(it.lo), hi = filasATexto(it.hi), v = filasATexto(it.v) || 'x'; s += 'integral(' + cu + ',' + v + (lo || hi ? ',' + lo + ',' + hi : '') + ')'; }
