@@ -305,8 +305,16 @@
   async function abreMcdx(nombre, buf) {
     estado('Leyendo ' + nombre + '…');
     try {
-      const r = await HK.mcdx.lee(buf), h = HK.mcdx.aHmath(r.items), txt = JSON.stringify(h.hoja);
+      const r = await HK.mcdx.lee(buf), h = HK.mcdx.aHmath(r.items); let hm = h.hoja;
+      if (HK.mcdxHojaMathcad) try { hm = await HK.mcdxHojaMathcad(r, HK.mcdx.urlImagen); } catch (e) { console.warn('[mcdx] tema Mathcad: ' + e.message); hm = h.hoja; }          // la misma hoja que en Mathcad: formato, posiciones, páginas, unidades y unidad de salida
+      const txt = JSON.stringify(hm);
       HK.ejActual = null; HK.ejArchivo = null; HK.lispFuente = null; HK.plegarMovil && HK.plegarMovil(); H().abre(txt); recuerda(nombre.replace(/\.mcdx$/i, '') + '.hmath', txt);
+      if (hm.maquetaMathcad && HK.mcdxMaqueta && !document.body.classList.contains('movil')) {          // cuando termina el cálculo (anchos reales), cada región va a su sitio de Mathcad; la hoja guardada ya lleva esas posiciones
+        for (let i = 0; i < 300; i++) { const c = document.getElementById('hk-calc'); if (c && /^listo/.test(c.textContent)) break; await new Promise((o) => setTimeout(o, 100)); }
+        H().reg.forEach((q) => { if (q.t === 'eq' && q.ed && q.ed.dibuja) q.ed.dibuja(); });
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        HK.mcdxMaqueta(hm.items); recuerda(nombre.replace(/\.mcdx$/i, '') + '.hmath', H().guarda());
+      }
       estado('Abierto ' + nombre + ': ' + h.nT + ' textos, ' + h.nE + ' ecuaciones, ' + h.nI + ' imágenes' + (r.avisos.length ? ', ' + r.avisos.length + ' cosas sin traducir' : '') + '. El .mcdx no se modifica.');
       HK.mcdxAvisos = r.avisos; if (r.avisos.length) console.info('[mcdx] sin traducir: ' + r.avisos.join(' · '));
       setTimeout(pagina, 50);

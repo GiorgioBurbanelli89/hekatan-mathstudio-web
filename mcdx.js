@@ -65,7 +65,8 @@
   let _ver, _alias, _loc, _nuevoDe, _nuevo, _unidades, _nombresVar, _arrMat, _origen, Avisos, _res, _mostrar, _np, _previas, _rangos, _igualdad;
   const Nom = (n) => !_loc.has(n) && _alias.has(n) ? _alias.get(n) : n;
   const NombreUnidad = (n) => { _unidades.add(n); return UnidadRiesgosa.has(n) || _nombresVar.has(n) ? 'u_' + n : n; };
-  const Item = (Tipo, Texto, Titulo = false, Modo = 0, Img = null, W = 0, Guardado = null, Oculto = false) => ({ Tipo, Texto, Titulo, Modo, Img, W, Guardado, Oculto });
+  const Item = (Tipo, Texto, Titulo = false, Modo = 0, Img = null, W = 0, Guardado = null, Oculto = false) => ({ Tipo, Texto, Titulo, Modo, Img, W, Guardado, Oculto, R: _reg });
+  let _reg = null;          // región de Mathcad que se está leyendo (top/left/ancho/alto, unidad de salida, html del texto…): viaja en cada item como «R» (lo usa mcdx_mathcad.js)
 
   async function Lee(buf) {
     Avisos = []; _rangos = new Map(); _np = 0; _res = new Map(); _unidades = new Set(); _nombresVar = new Set(); _arrMat = new Set(); _ver = new Map(); _alias = new Map(); _loc = new Set(); _nuevoDe = _nuevo = null; _previas = []; _igualdad = false; _mostrar = false;
@@ -87,9 +88,11 @@
       const pre = [], col = new Intl.Collator('es');
       for (const u of [..._unidades].sort((a, b) => col.compare(a, b))) { if (tieneF(u)) pre.push(NombreUnidad(u) + ' = ' + String(FactorUnidad[u])); else Avisos.push('unidad «' + u + '» desconocida: se toma como 1'); }
       for (const u of [..._unidades].filter((x) => !tieneF(x))) pre.push(NombreUnidad(u) + ' = 1');
-      res.unshift(Item('eq', pre.join('\n'), false, 0, null, 0, null, true));
+      _reg = null; res.unshift(Item('eq', pre.join('\n'), false, 0, null, 0, null, true));
     }
-    return { items: res, avisos: Avisos.slice() };
+    let encabezado = null;          // encabezado de página del .mcdx (header.xml)
+    try { const dh = await Doc('mathcad/header.xml'), drh = await Doc('mathcad/_rels/header.xml.rels'); if (dh && drh) { const rh = new Map(); for (const r of DescNs(drh, RL, 'Relationship')) rh.set(Attr(r, 'Id'), (Attr(r, 'Target') || '').replace(/^\/+/, '')); for (const t of DescNs(dh, WS, 'text')) { const id = Attr(t, 'item-idref'); if (id && rh.has(id)) { const tx = await TextoXaml(z, rh.get(id)); if (tx && tx.trim()) { encabezado = { texto: tx.trim(), negrita: !!(_ultHtml && /font-weight:bold/.test(_ultHtml)) }; break; } } } } } catch (e) { }
+    return { items: res, avisos: Avisos.slice(), encabezado };
   }
 
   function Ordenadas(l) {          // orden de lectura (arriba→abajo, izquierda→derecha) si todas traen posición
@@ -101,14 +104,15 @@
     return l;
   }
 
-  async function Region(reg, z, rels, res, pr) {
+  async function Region(reg, z, rels, res, pr, nivel = 0) {
     const math = El(reg, WS, 'math'), text = El(reg, WS, 'text');
+    _reg = { id: Attr(reg, 'region-id'), top: Num(Attr(reg, 'top')), left: Num(Attr(reg, 'left')), w: Num(Attr(reg, 'actualWidth')), h: Num(Attr(reg, 'actualHeight')), nivel, caret: Num(Attr(reg, 'text-caret-position')), bloque: !!(text && Attr(text, 'is-text-block') === 'true') };
     if (math) { Mate(math, res); return; }
     if (text) {
       const id = Attr(text, 'item-idref'); let t = null;
-      if (id != null && rels.has(id)) t = await TextoXaml(z, rels.get(id));
+      if (id != null && rels.has(id)) { t = await TextoXaml(z, rels.get(id)); _reg.html = _ultHtml; }
       if (t != null && t.trim()) { res.push(Item('texto', t.trim(), pr.primero)); pr.primero = false; }
-      const anid = El(text, WS, 'regions'); if (anid) for (const r2 of Ordenadas(Els(anid).filter((x) => x.namespaceURI === WS && N(x) === 'region'))) await Region(r2, z, rels, res, pr);
+      const anid = El(text, WS, 'regions'); if (anid) for (const r2 of Ordenadas(Els(anid).filter((x) => x.namespaceURI === WS && N(x) === 'region'))) await Region(r2, z, rels, res, pr, nivel + 1);
       return;
     }
     const pic = El(reg, WS, 'picture');
@@ -128,11 +132,12 @@
   }
   function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
 
+  let _ultHtml = null;
   async function TextoXaml(z, dest) {
     const b = await z.lee(dest); if (!b) return null;
     try {
       const zp = await abreZip(b); const nx = zp.nombres.find((e) => e.toLowerCase().endsWith('.xaml')); if (nx == null) return null;
-      const d = xml(await zp.lee(nx)); const sb = [];
+      const d = xml(await zp.lee(nx)); const sb = []; _ultHtml = HK.mcdxXamlHtml ? HK.mcdxXamlHtml(d) : null;
       for (const p of Desc(d).filter((e) => N(e) === 'Paragraph')) {
         let linea = ''; for (const t of textos(p)) linea += (t.parentNode && t.parentNode.nodeType === 1 && N(t.parentNode) === 'Subscript') ? '_' + t.data : t.data;
         sb.push(linea.replace(/ /g, ' ').trim());
@@ -147,6 +152,7 @@
     if ((N(e) === 'eval' || N(e) === 'define') && Els(e)[0] && N(Els(e)[0]) === 'id' && Valor(Els(e)[0]).trim() === 'ORIGIN')
     { res.push(Item('texto', 'Mathcad: ORIGIN = ' + _origen + (_origen === 1 ? ' (la misma base que Math Studio: los índices empiezan en 1)' : ' (los índices se pasaron a base 1, la de Math Studio)'), false)); return; }
     let s; _igualdad = false; _previas = []; _loc.clear(); let guard = null; const rref = Attr(math, 'resultRef'); if (rref != null && _res.has(rref)) guard = XmlTexto(_res.get(rref)); _mostrar = guard != null;
+    if (HK.mcdxInfoMate) try { _reg = Object.assign({}, _reg, { mate: HK.mcdxInfoMate(e, rref != null && _res.has(rref) ? _res.get(rref) : null, Ident) }); } catch (ex0) { }          // qué es la región (definición, evaluación), unidad de salida, unidades SI del resultado
     try { s = Linea(e); }
     catch (ex) {
       if (ex instanceof NoTraduce) { Avisos.push(ex.message); res.push(Oculto(ex.Nombre, ex.message, ex.Xml || XmlTexto(math))); return; }
@@ -442,5 +448,5 @@
     return { hoja: { formato: 'hmath 1', eq: 15.5, txt: 11, gap: -4, fmt: 0, items: lst }, nT, nE, nI };
   }
 
-  HK.mcdx = { lee: Lee, aHmath, esMcdx: (nombre, bytes) => /\.mcdx$/i.test(nombre || '') || !!(bytes && bytes[0] === 0x50 && bytes[1] === 0x4B && /\.mcdx/i.test(nombre || '')) };
+  HK.mcdx = { lee: Lee, aHmath, urlImagen, esMcdx: (nombre, bytes) => /\.mcdx$/i.test(nombre || '') || !!(bytes && bytes[0] === 0x50 && bytes[1] === 0x4B && /\.mcdx/i.test(nombre || '')) };
 })(typeof window !== 'undefined' ? window : globalThis);
