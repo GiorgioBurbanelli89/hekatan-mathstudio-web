@@ -329,6 +329,8 @@
     const base = n.slice(0, i), sub = n.slice(i + 1);          // «_» = subíndice; la base y el subíndice que sean nombre griego se dibujan como símbolo: sigma_max → σ con subíndice max
     return chars(GRIEGO[base] || base).concat([{ t: 'sub', r: chars(GRIEGO[sub] || sub) }]);
   }
+  // lo que se deriva: entre paréntesis si no es una sola pieza (como Hekatan LISP): d/dx(x³ − 2x), para que no se confunda con lo que sigue
+  function derivando(x) { const q = sinParen(x), s = aFilas(q); return q.t === 'id' || q.t === 'num' || (q.t === 'call' && q.f !== 'diff' && q.f !== 'integral' && q.f !== 'sum') || q.t === 'mat' || q.t === 'vec' || (q.t === 'bin' && q.op === '/') || (q.t === 'bin' && q.op === '^' && q.a.t === 'id') ? s : [{ t: 'paren', r: s }]; }
   function aFilas(a) {
     switch (a.t) {
       case 'num': return chars(a.s);
@@ -358,13 +360,16 @@
         if ((a.f === 'sum' || a.f === 'prod') && a.args.length === 4) return [{ t: 'bigop', s: a.f === 'sum' ? '∑' : '∏', body: aFilas(sinParen(a.args[0])), lo: aFilas(a.args[1]).concat([ch('=')], aFilas(a.args[2])), hi: aFilas(a.args[3]) }];
         if (a.f === 'limit' && a.args.length === 3 && a.args[1].t === 'id') return [{ t: 'lim', serie: false, v: aFilas(a.args[1]), p: aFilas(a.args[2]), n: [], body: aFilas(sinParen(a.args[0])) }];
         if (a.f === 'taylor' && a.args.length === 4 && a.args[1].t === 'id') return [{ t: 'lim', serie: true, v: aFilas(a.args[1]), p: aFilas(a.args[2]), n: aFilas(a.args[3]), body: aFilas(sinParen(a.args[0])) }];
-        if (a.f === 'diff' && (a.args.length === 2 || a.args.length === 3) && a.args[1].t === 'id') return [{ t: 'deriv', p: !!a.p, o: a.args[2] ? (parseInt(a.args[2].s, 10) || 1) : 1, v: aFilas(a.args[1]), f: aFilas(sinParen(a.args[0])) }];
+        if (a.f === 'diff' && (a.args.length === 2 || a.args.length === 3) && a.args[1].t === 'id') return [{ t: 'deriv', p: !!a.p, o: a.args[2] ? (parseInt(a.args[2].s, 10) || 1) : 1, v: aFilas(a.args[1]), f: derivando(a.args[0]) }];
+        if (a.f === 'slope' && a.args.length === 3 && a.args[1].t === 'id') return [{ t: 'deriv', p: false, o: 1, v: aFilas(a.args[1]), f: [{ t: 'paren', r: aFilas(sinParen(a.args[0])) }], en: aFilas(sinParen(a.args[2])) }];          // Slope{f @ x = a} → d/dx( f )|x=a
+        if (a.f === 'solve' && a.args.length === 2 && a.args[1].t === 'id') return [{ t: 'sol', r: aFilas(a.args[0]), v: aFilas(a.args[1]) }];          // Despejar{a = b @ x} → «a = b →»
         let args = [];
         a.args.forEach((x, i) => { if (i) args.push(ch(',')); args = args.concat(aFilas(x)); });
         return idRow(a.f).concat([{ t: 'paren', r: args }]);
       }
       case 'bin':
         if (a.op === '/') return [{ t: 'frac', n: aFilas(SP(a.a)), d: aFilas(SP(a.b)) }];
+        if (a.op === '^' && a.a.t === 'call' && /^(diff|slope|integral|sum|prod|limit|taylor|solve)$/.test(a.a.f)) return [{ t: 'paren', r: aFilas(a.a) }, { t: 'sup', r: aFilas(SP(a.b)) }];          // (d/dx f)²: sin el paréntesis la potencia parecía de f
         if (a.op === '^') return aFilas(a.a).concat([{ t: 'sup', r: aFilas(SP(a.b)) }]);
         if (a.op === 'imp') return aFilas(a.a).concat(aFilas(a.b));
         if (a.op === '==') return aFilas(a.a).concat([ch('==')], aFilas(a.b));
@@ -391,7 +396,12 @@
     try {
       if (ix > 0) return aFilas(parse(cuerpo.slice(0, ix))).concat([ch('=')], aFilas(parse(cuerpo.slice(ix + 1))), fin ? [ch(fin)] : []);          // «b = 2 + 3 =»: conserva el «=» final (pide el resultado)
       return aFilas(parse(cuerpo)).concat(fin ? [ch(fin)] : []);
-    } catch (e) { return chars(s); }
+    } catch (e) {          // «u(0) = u_1 = a_1»: igualdad encadenada (solo se dibuja): cada miembro con sus nodos, no texto con guiones bajos
+      const pz = []; let q = 0, i0 = 0;
+      for (let i = 0; i < cuerpo.length; i++) { const c = cuerpo[i]; if ('([{'.includes(c)) q++; else if (')]}'.includes(c)) q--; else if (c === '=' && q === 0 && esAsig(cuerpo, i)) { pz.push(cuerpo.slice(i0, i)); i0 = i + 1; } }
+      pz.push(cuerpo.slice(i0)); if (pz.length < 3) return chars(s);
+      try { let o = []; pz.forEach((z, k) => { if (k) o.push(ch('=')); o = o.concat(aFilas(parse(z))); }); return o.concat(fin ? [ch(fin)] : []); } catch (e2) { return chars(s); }
+    }
   }
   // ---------------------------------------------------------------- nodos → texto
   function filasATexto(r) {
@@ -406,7 +416,8 @@
           break;
         }
         case 'lim': s += (it.serie ? 'taylor(' : 'limit(') + filasATexto(it.body) + ',' + (filasATexto(it.v) || 'x') + ',' + (filasATexto(it.p) || '0') + (it.serie ? ',' + (filasATexto(it.n) || '1') : '') + ')'; break;
-        case 'deriv': s += (it.p ? 'pdiff(' : 'diff(') + filasATexto(it.f) + ',' + (filasATexto(it.v) || 'x') + (it.o > 1 ? ',' + it.o : '') + ')'; break;
+        case 'sol': s += 'solve(' + filasATexto(it.r).replace(/([^=<>!])=(?!=)/, '$1==') + ',' + (filasATexto(it.v) || 'x') + ')'; break;
+        case 'deriv': if (it.en) { s += 'slope(' + filasATexto(it.f) + ',' + (filasATexto(it.v) || 'x') + ',' + (filasATexto(it.en) || '0') + ')'; break; } s += (it.p ? 'pdiff(' : 'diff(') + filasATexto(it.f) + ',' + (filasATexto(it.v) || 'x') + (it.o > 1 ? ',' + it.o : '') + ')'; break;
         case 'mat': s += '[' + it.cells.map((r) => r.map((c) => filasATexto(c)).join(',')).join(';') + ']'; break;
         case 'frac': s += '(' + filasATexto(it.n) + ')/(' + filasATexto(it.d) + ')'; break;
         case 'sup': s += '^(' + filasATexto(it.r) + ')'; break;

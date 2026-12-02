@@ -24,7 +24,8 @@
     switch (it.t) {
       case 'frac': return [it.n, it.d];
       case 'bigop': return it.s === '∫' ? [it.lo, it.hi, it.body, it.v] : [it.lo, it.hi, it.body];
-      case 'deriv': return [it.v, it.f];
+      case 'deriv': return it.en ? [it.v, it.f, it.en] : [it.v, it.f];          // it.en: «d/dx( f )|x=a» (Slope{f @ x = a} de Hekatan LISP)
+      case 'sol': return [it.r];          // Despejar{ a = b @ x }: se ve la ecuación; la incógnita va guardada en it.v
       case 'lim': return it.serie ? [it.v, it.p, it.n, it.body] : [it.v, it.p, it.body];
       case 'mat': return [].concat(...it.cells);
       case 'trans': return it.F ? [it.r, it.F] : [it.r];
@@ -101,8 +102,11 @@
       case 'deriv': {
         const v = medirFila(it.v, tam), f = medirFila(it.f, tam), g = it.p ? '∂' : 'd', eje = tam * .3, gap = tam * .12, ord = it.o > 1 ? ancho(String(it.o), tam * .6) : 0;
         const num = ancho(g, tam, true) + ord, den = ancho(g, tam, true) + v.w + ord, fw = Math.max(num, den) + tam * .25;
-        return { w: fw + tam * .15 + f.w, a: Math.max(eje + gap + tam * .22 + tam * .72, f.a), d: Math.max(Math.max(tam * .72, v.a) + Math.max(tam * .22, v.d) + gap - eje, f.d), fw, eje, gap, g, num, den };
+        const R = { w: fw + tam * .15 + f.w, a: Math.max(eje + gap + tam * .22 + tam * .72, f.a), d: Math.max(Math.max(tam * .72, v.a) + Math.max(tam * .22, v.d) + gap - eje, f.d), fw, eje, gap, g, num, den };
+        if (it.en) { const q = tam * .7, e = medirFila(it.en, q), v2 = it.v.map((z) => z.s || '').join('') + ' = '; R.q = q; R.v2 = v2; R.ev = ancho(v2, q, true); R.xb = R.w + tam * .16; R.w = R.xb + tam * .1 + R.ev + e.w + tam * .1; R.bd = Math.max(R.d, tam * .3 + e.d); R.d = R.bd; }
+        return R;
       }
+      case 'sol': { it.r.forEach((z) => { if (z.t === 'c' && z.s === '==') z._vis = '='; }); const r = medirFila(it.r, tam); return { w: r.w, a: r.a, d: r.d }; }
       case 'mat': {
         const R = it.cells.length, C = it.cells[0].length, gx = tam * .8; let gy = tam * .25; const cw = new Array(C).fill(0), ra = [], rd = [];
         for (let i = 0; i < R; i++) { ra.push(tam * .72); rd.push(tam * .22); for (let j = 0; j < C; j++) { const cb = medirFila(it.cells[i][j], tam); cw[j] = Math.max(cw[j], cb.w); ra[i] = Math.max(ra[i], cb.a); rd[i] = Math.max(rd[i], cb.d); } }
@@ -302,8 +306,14 @@
         dibujarFila(ctx, it.v, dx + ancho(g, tam, true), by, tam, reg, { fila, it });
         if (it.o > 1) { ctx.font = (tam * .6) + 'px ' + FUENTE; ctx.fillStyle = COL.tinta; ctx.fillText(String(it.o), dx + ancho(g, tam, true) + v.w, by - tam * .4); }
         dibujarFila(ctx, it.f, x + b.fw + tam * .15, y, tam, reg, { fila, it });
+        if (it.en) {          // barra de evaluación y «x = a» abajo, como Hekatan LISP
+          ctx.strokeStyle = COL.tinta; ctx.lineWidth = Math.max(1, tam / 18); ctx.beginPath(); ctx.moveTo(x + b.xb, y - b.a * .9); ctx.lineTo(x + b.xb, y + b.bd); ctx.stroke();
+          const yb = y + b.bd - it.en._b.d; ctx.font = 'italic ' + b.q + 'px ' + FUENTE; ctx.fillStyle = COL.tinta; ctx.textAlign = 'left'; ctx.letterSpacing = '0px'; ctx.fillText(b.v2, x + b.xb + tam * .1, yb);
+          dibujarFila(ctx, it.en, x + b.xb + tam * .1 + b.ev, yb, b.q, reg, { fila, it });
+        }
         break;
       }
+      case 'sol': dibujarFila(ctx, it.r, x, y, tam, reg, { fila, it }); break;
       case 'mat': {
         const R = it.cells.length, C = it.cells[0].length, bt = y - b.a + tam * .05, bb = y + b.d - tam * .05, bw = Math.max(5, tam * .34);          // brazos del corchete visibles (con tam·0,2 quedaban de 1 px y [a b; c d] parecía |a b; c d|)
         ctx.strokeStyle = COL.tinta; ctx.lineWidth = Math.max(1, tam / 16);
@@ -446,7 +456,7 @@
       if (it.t === 'c') { o.s = it.s; if (it.u) o.u = 1; if (it.un) o.un = 1; return o; }
       for (const k of ['s', 'p', 'o', 'corch']) if (it[k] !== undefined) o[k] = it[k];
       if (it.t === 'mat') { o.cells = it.cells.map((f) => f.map((c) => c.map((x) => this.limpiaNodo(x)))); return o; }
-      for (const k of ['n', 'd', 'r', 'lo', 'hi', 'body', 'v', 'f', 'F']) if (it[k]) o[k] = it[k].map((x) => this.limpiaNodo(x));
+      for (const k of ['n', 'd', 'r', 'lo', 'hi', 'body', 'v', 'f', 'F', 'en']) if (it[k]) o[k] = it[k].map((x) => this.limpiaNodo(x));
       return o;
     }
     clona(items) { return items.map((x) => this.limpiaNodo(x)); }

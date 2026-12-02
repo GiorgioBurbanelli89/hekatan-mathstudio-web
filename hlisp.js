@@ -4,9 +4,9 @@
 //   Lo que los nodos no dibujan (#fplot con datos, #map, #surf, #anim, #dibujo, #modelo3d, #tabla…) queda TAL CUAL como «bloque LISP» (se edita como texto).
 (function (G) {
   const HK = G.HK;
-  const RxUnidad = /(?<=[\w)\]])\s+\[[A-Za-zµ°][^\]\[\s,;]*\]/g, RxBloque = /^(for|while|if|function)\b/;
+  const RxUnidad = /(?<=[\p{L}\p{N}_)\]])\s+\[(?:-|[A-Za-zµ°][^\]\[\s,;]*)\]/gu, RxBloque = /^(for|while|if|function)\b/;
   const Cierres = { dibujo: '#fin', autolisp: '#fin', dibujar: '#fin', fila: '#finfila', noc: '#equ' };          // #sust/#triple/#equ/#val/#nosust NO son bloques: son MODOS de mostrar (no se tragan el resto de la hoja)
-  const RxLlave = /(?<![A-Za-z])(Simplify|Expand|Diff|Slope|Derivate|Partial|Limit|Taylor|Sum|Suma|Integral|Area)\{/g;
+  const RxLlave = /(?<![A-Za-z])(Simplify|Expand|Factor|Despejar|Solve|Inverse|Inversa|Pasos|Diff|Slope|Derivate|Partial|Limit|Taylor|Sum|Suma|Integral|Area)\{/g;
   const omitidas = {};
   function partesAt(s, sep) {
     const r = []; let prof = 0, ini = 0;
@@ -19,13 +19,18 @@
       const a = m.index + m[0].length; let prof = 1, z = a; while (z < s.length && prof > 0) { if (s[z] === '{') prof++; else if (s[z] === '}') prof--; z++; }
       if (prof !== 0) return s; const interior = s.slice(a, z - 1), arr = partesAt(interior, '@'), cuerpo = arr[0], resto = arr.length > 1 ? arr[1] : null; let rep = null;
       switch (m[1]) {
+        case 'Factor': rep = 'factor(' + cuerpo + ')'; break;
+        case 'Inverse': case 'Inversa': rep = 'inv(' + cuerpo + ')'; break;
+        case 'Pasos': if (resto !== null) rep = 'diff(' + cuerpo + ', ' + resto.trim() + ')'; break;          // Pasos{f @ x}: la derivada (aquí sin los pasos intermedios)
+        case 'Despejar': case 'Solve': { if (resto === null) break; const q = cuerpo.replace(/([^=<>!])=(?!=)/, '$1=='); rep = 'solve(' + q.trim() + ', ' + resto.trim() + ')'; break; }          // Despejar{ lhs = rhs @ x }
         case 'Simplify': case 'Expand': rep = cuerpo; break;          // como Hekatan LISP: se dibuja solo la expresión y su resultado («→»), sin el nombre de la función en texto plano
-        case 'Diff': case 'Slope': case 'Derivate': if (resto !== null) rep = 'diff(' + cuerpo + ', ' + resto.split(',')[0].trim() + ')'; break;
+        case 'Diff': case 'Slope': case 'Derivate': if (resto !== null && resto.includes('=')) { const q = resto.split('='); rep = 'slope(' + cuerpo.trim() + ', ' + q[0].trim() + ', ' + q[1].trim() + ')'; break; } if (resto !== null) rep = 'diff(' + cuerpo + ', ' + resto.split(',')[0].trim() + ')'; break;
         case 'Partial': if (resto !== null) rep = 'pdiff(' + cuerpo + ', ' + resto.split(',')[0].trim() + ')'; break;
         case 'Limit': { const q = resto ? resto.split('=') : null; if (q && q.length === 2) rep = 'limit(' + cuerpo + ', ' + q[0].trim() + ', ' + q[1].trim() + ')'; break; }
         case 'Taylor': { const i = resto ? resto.indexOf('=') : -1, q = i >= 0 ? [resto.slice(0, i), resto.slice(i + 1)] : null, w = q ? q[1].split(':') : null; if (w && w.length === 2) rep = 'taylor(' + cuerpo + ', ' + q[0].trim() + ', ' + w[0].trim() + ', ' + w[1].trim() + ')'; break; }
         case 'Sum': case 'Suma': { const q = resto ? resto.split(':') : null; if (q && q.length === 2) rep = 'sum(' + cuerpo + ', ' + q[0].trim() + ', ' + q[1].trim() + ')'; break; }
-        case 'Integral': case 'Area': { const i = resto ? resto.indexOf('=') : -1, q = i >= 0 ? [resto.slice(0, i), resto.slice(i + 1)] : null, w = q ? q[1].split(':') : null; if (w && w.length === 2) rep = 'integral(' + cuerpo + ', ' + q[0].trim() + ', ' + w[0].trim() + ', ' + w[1].trim() + ')'; break; }
+        case 'Integral': case 'Area': { if (resto !== null && /^\s*[\p{L}_][\p{L}\p{N}_]*\s*$/u.test(resto)) { rep = 'integral(' + cuerpo.trim() + ', ' + resto.trim() + ')'; break; }          // sin límites: la primitiva
+          const i = resto ? resto.indexOf('=') : -1, q = i >= 0 ? [resto.slice(0, i), resto.slice(i + 1)] : null, w = q ? q[1].split(':') : null; if (w && w.length === 2) rep = 'integral(' + cuerpo + ', ' + q[0].trim() + ', ' + w[0].trim() + ', ' + w[1].trim() + ')'; break; }
       }
       if (rep === null) return s;          // algo sin traducir: queda con llaves
       s = s.slice(0, m.index) + rep + s.slice(z);
@@ -40,7 +45,10 @@
     const ex = [];
     for (let k = 0; k < args.length - 1; k++) { const e = args[k].trim(), nm = /^([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(.*)$/u.exec(e), expr = nm ? nm[2].trim() : e;
       if (nm && nm[1] === 'puntos' && /^\[.*\]$/.test(expr)) { ex.push('puntos([' + expr.slice(1, -1).split(';').map((f) => f.trim().split(/[\s,]+/).filter(Boolean).join(', ')).join('; ') + '])'); continue; }          // «puntos = [x y; x y]»: marcas en esos puntos (como Hekatan LISP), no una curva
-      if (expr.startsWith('[') && expr.includes(';')) return null; ex.push(nm ? nm[1] + ' == ' + expr : expr); }          // «ec_1 = …»: el nombre va a la leyenda (como Hekatan LISP); «==» para que no sea una asignación
+      if (expr.startsWith('[')) {          // «SAP2000 = [x y; x y]»: una SERIE de datos (línea y marcas), como Hekatan LISP
+        if (!expr.endsWith(']')) return null; const fs = expr.slice(1, -1).split(';').map((f) => f.trim()).filter(Boolean).map((f) => f.split(/\s*,\s*|\s+/).filter(Boolean));
+        if (!fs.length || fs.some((f) => f.length !== 2)) return null; ex.push((nm ? nm[1] : 'datos') + ' == [' + fs.map((f) => f.join(', ')).join('; ') + ']'); continue; }
+      ex.push(nm ? nm[1] + ' == ' + expr : expr); }          // «ec_1 = …»: el nombre va a la leyenda (como Hekatan LISP); «==» para que no sea una asignación
     return 'fplot(' + ex.join(', ') + ', [' + rg[1] + ', ' + rg[2] + '])';
   }
   // «texto $ecuación$ texto» → párrafo del WPF [{s:texto,b}, {eq:código,m:2}, …]: Math Studio mezcla texto y expresión matemática en la misma línea
@@ -156,6 +164,11 @@
     return cambio ? h : null;
   }
   function importa(fuente) {
+    if (/^\s*\((defun|defparameter|defvar|defmacro)\b/m.test(fuente) && !/^#:/m.test(fuente)) {          // programa en Common Lisp (no es una hoja): UN solo bloque, no una caja por línea
+      const lt = (fuente.match(/^;+\s*\p{L}.*$/mu) || [''])[0].replace(/^;+\s*/, '');
+      return { formato: 'hmath 1', estilo: 'lisp', eq: 15.33, txt: 15, gap: 0, items: (lt ? [{ t: 'texto', text: lt, titulo: true, nivel: 1 }] : []).concat([{ t: 'raw', text: fuente.replace(/\r/g, '').trim() }]) };
+    }
+    fuente = fuente.replace(/^;(#{1,3}\s|[<>=:]|(?:fplot|map|surf|contourf)\s*\()/gm, '#$1').replace(/^;\|/gm, '#=').replace(/^\$(slope|area|integral|diff|limit)\{/gm, (m, n) => n[0].toUpperCase() + n.slice(1) + '{');          // hojas antiguas: «;## título», «;| centrado», «;fplot(…)», «$area{…}»
     fuente = griegasEnCodigo(fuente); for (const k in omitidas) delete omitidas[k];
     const items = []; let bloque = [], original = [], prof = 0, oculto = false, primera = true, numerico = false;
     const raw = (texto, oc) => items.push({ t: 'raw', text: texto, oculto: !!oc });
@@ -163,10 +176,15 @@
     function vacia() {
       if (!bloque.length) return; let cod = bloque.join('\n');
       if (!oculto && bloque.length === 1) {          // «x = expr» se ve con su resultado: se define y se muestra (como «x = expr» + «x»)
+        {          // «Derivate{f @ x}», «Integral{…}», «Factor{…}», «Despejar{…}» SUELTAS: la operación y su resultado en la misma línea (como Hekatan LISP)
+          const s0 = cod.split('%')[0].trim(), mo = /^(p?diff|integral|slope|factor|solve|limit|taylor)\(/.exec(s0);
+          if (mo) { let p = 0, z = 0; for (z = mo[0].length - 1; z < s0.length; z++) { if (s0[z] === '(') p++; else if (s0[z] === ')' && --p === 0) break; } if (z === s0.length - 1) cod = s0 + ' =' + (cod.indexOf(' % ') >= 0 ? cod.slice(cod.indexOf(' % ')) : ''); }
+        }
         const sc1 = cod.split('%')[0].trim(), md1 = /^([\p{L}_][\p{L}\p{N}_]*)\s*=\s*[^=]/u.exec(sc1);
         if (md1 && !RxBloque.test(sc1) && !sc1.endsWith(';')) {          // UNA sola línea (no repetir la variable debajo): «x = 8» se queda así; «R = √(…)» → «R = √(…) = 23.4» con el resultado al final
           const der = sc1.slice(sc1.indexOf('=') + 1).trim(), com = cod.indexOf(' % ') >= 0 ? cod.slice(cod.indexOf(' % ')) : '';
           if (der === md1[1]) cod = md1[1] + ' =' + com;          // «F = F» (volver a mostrar una variable) → «F = 1.44»
+          else if (/[^=<>!≤≥≠]=(?!=)/.test(der.replace(/\([^()]*\)/g, ''))) { /* «a = b = c»: igualdad encadenada, se dibuja tal cual */ }
           else if (!/^-?[\d.]+([eE][+-]?\d+)?$/.test(der) && !/^\[[^\[\]()*\/^]*\]$/.test(der)) cod = sc1 + ' =' + com;          // «A = [a, b; c, d]» (matriz literal) se ve UNA vez, sin repetir «= [..]» (como ArchivoHlisp.Vacia del escritorio)
         }
       }
@@ -221,6 +239,11 @@
           const NL = String.fromCharCode(10);
           items.push({ t: 'texto', text: cuerpo.join(NL), html: '<span style="font-family:Consolas,monospace;white-space:pre">' + esc(cuerpo.join(NL)) + '</span>', pre: txt.join(NL), oculto: oculto || undefined }); cuenta('#| (texto)'); continue;
         }
+        if (nombre === 'noc') {          // «#noc … #equ»: fórmulas que se DIBUJAN y no se calculan → ecuaciones en modo notación (2)
+          let j = i; const cu = []; while (j < lin.length && lin[j].trim() !== '#equ') { if (lin[j].trim()) cu.push(lin[j].trim()); j++; }
+          const cods = cu.map(lineaLisp);
+          if (j < lin.length && cu.length && !cu.some((q) => /^[#;]/.test(q) || RxBloque.test(q)) && cods.every(lineaValida)) { cods.forEach((cod) => { const d = { t: 'eq', codigo: cod.trim(), modo: 2, orig: '' }; if (oculto) d.oculto = true; items.push(d); }); i = j + 1; cuenta('#noc (notación)'); continue; }
+        }
         let cierre = Cierres[nombre] || null; if (!cierre && nombre === 'anim' && /^#anim\s*\(/.test(t)) cierre = '#finanim';
         if (cierre) while (i < lin.length) { const q = lin[i].replace(/\s+$/, ''); txt.push(q); i++; if (q.trim() === cierre) break; }
         cuenta('#' + nombre); raw(txt.join('\n'), oculto); continue;
@@ -232,6 +255,13 @@
         if (kc > 0 && l.slice(0, kc).includes('{') && prof === 0 && !oculto) {
           const cf = lineaLisp(l.slice(0, kc)); bloque.push(cf.trim()); original.push(l.slice(0, kc).replace(/\s+$/, '')); vacia();
           items.push({ t: 'texto', text: l.slice(kc + 1).trim(), mismaLinea: true }); continue;
+        }
+      }
+      if (prof === 0 && !RxBloque.test(t) && !t.startsWith(';')) {          // «a = 1 ; b = 2»: varias fórmulas en una línea → una ecuación cada una, en la MISMA fila
+        const cz = /\s@@\(|\s'(?=\S)/.exec(l), cab = cz ? l.slice(0, cz.index) : l, cola = cz ? l.slice(cz.index) : '', pz = partesAt(cab, ';').filter(Boolean);
+        if (pz.length > 1 && !/["]/.test(cab)) {
+          const fin = /;\s*$/.test(cab) ? ';' : '';
+          pz.forEach((q, k) => { const u = k === pz.length - 1, o1 = q + (u ? fin + cola : ''); if (k && !oculto) misma.push(items.length); bloque.push(lineaLisp(o1).trim()); original.push(o1); if (!oculto) vacia(); }); continue;
         }
       }
       const c = lineaLisp(l), sc = c.split('%')[0].trim();
@@ -250,6 +280,18 @@
     const d = typeof json === 'string' ? JSON.parse(json) : json, o = []; let oc = false;
     const ocultar = (x) => { if (!!x.oculto !== oc) { o.push(x.oculto ? '#hide' : '#show'); oc = !!x.oculto; } };
     const prm = (seg) => seg.map((g) => Array.isArray(g.sis) ? '$' + g.sis.map(adiff).join('; ') + '$' : g.eq !== undefined ? '$' + adiff(g.eq) + '$' : g.s !== undefined ? ((s0) => g.b ? '**' + s0 + '**' : s0)(g.va === 'sup' ? '^{' + g.s.replace(/−/g, '-') + '}' : g.va === 'sub' ? '_{' + g.s + '}' : g.s) : '').join('');
+    const aLlaves = (s) => {          // integral(f, x) → Integral{f @ x} · integral(f, x, a, b) → Area{f @ x = a : b} · solve(l == r, x) → Despejar{l = r @ x} · factor(f) → Factor{f} · slope(f, x, a) → Slope{f @ x = a}
+      let r = String(s);
+      for (let g = 0; g < 40; g++) {
+        const ms = [...r.matchAll(/(?<![\p{L}\p{N}_])(integral|solve|factor|slope)\(/gu)]; if (!ms.length) break; const m = ms[ms.length - 1], a = m.index + m[0].length; let p = 1, z = a;
+        while (z < r.length && p > 0) { if ('([{'.includes(r[z])) p++; else if (')]}'.includes(r[z])) p--; z++; } if (p) break;
+        const q = partesAt(r.slice(a, z - 1), ','), n = m[1]; let rep = null;
+        if (n === 'integral' && q.length === 2) rep = 'Integral{' + q[0] + ' @ ' + q[1] + '}'; else if (n === 'integral' && q.length === 4) rep = 'Area{' + q[0] + ' @ ' + q[1] + ' = ' + q[2] + ' : ' + q[3] + '}';
+        else if (n === 'solve' && q.length === 2) rep = 'Despejar{' + q[0].replace(/\s*==\s*/, ' = ') + ' @ ' + q[1] + '}'; else if (n === 'factor' && q.length === 1) rep = 'Factor{' + q[0] + '}'; else if (n === 'slope' && q.length === 3) rep = 'Slope{' + q[0] + ' @ ' + q[1] + ' = ' + q[2] + '}';
+        if (rep === null) break; r = r.slice(0, m.index) + rep + r.slice(z);
+      }
+      return r;
+    };
     const unaLinea = (s) => String(s).replace(/\s*\n\s*/g, ' ').trim();
     // diff(a, v) / pdiff(a, v) (lo que guarda la hoja) -> Derivate{a @ v} / Partial{a @ v} (como se escribe en Hekatan LISP)
     const adiff = (s) => { let r = String(s); for (let g = 0; g < 30; g++) { const m = /(?<![\p{L}\p{N}_])(pdiff|diff)\(/u.exec(r); if (!m) break; const ini = m.index + m[0].length; let p = 1, k = ini, com = -1; for (; k < r.length && p > 0; k++) { const c = r[k]; if (c === '(' || c === '[' || c === '{') p++; else if (c === ')' || c === ']' || c === '}') p--; else if (c === ',' && p === 1 && com < 0) com = k; } if (p !== 0 || com < 0) break; r = r.slice(0, m.index) + (m[1] === 'pdiff' ? 'Partial' : 'Derivate') + '{' + r.slice(ini, com).trim() + ' @ ' + r.slice(com + 1, k - 1).trim() + '}' + r.slice(k); } return r; };
@@ -273,12 +315,12 @@
         if (x.titulo) o.push('#'.repeat(Math.min(3, x.nivel || 1)) + ' ' + t); else if (/^#[<>=]/.test(t)) o.push(t);          // «#> …» sin tocar: vuelve igual
         else { const al = x.t === 'texto' && /^\s*<div style="text-align:\s*(right|center)/i.exec(x.html || ''); o.push((al ? (al[1].toLowerCase() === 'right' ? '#> ' : '#= ') : '#: ') + t); }
       } else if (x.t === 'eq') {
-        let ls = String(x.codigo || '').replace(/\r/g, '').split('\n'); if (!ls.length || !ls.join('').trim()) return;
+        let ls = String(x.codigo || '').replace(/\r/g, '').split('\n').map((l) => /^\s*(p?diff|integral|slope|factor|solve|limit|taylor)\(.*\)\s*=\s*(%|$)/.test(l) ? l.replace(/\)\s*=\s*(?=%|$)/, ') ').replace(/\s+$/, '') : l); if (!ls.length || !ls.join('').trim()) return;
         if (ultNom && String(x.codigo || '').trim() === ultNom && !x.mismaLinea) return;          // el eco «x» de «x = expr» lo pone la importacion
         ls = ls.filter((l, i) => !(l.trim() === '' && (i === 0 || i === ls.length - 1))); { let q = ls.length - 1; while (q > 0 && ls[q].trim() === '') q--; const m = q > 0 ? /^([\p{L}_][\p{L}\p{N}_]*)\s*=/u.exec(ls[q - 1]) : null; if (m && ls[q].trim() === m[1]) ls = ls.slice(0, q).concat(ls.slice(q + 1)); }          // «x = expr» + «x»: el eco lo pone la importación
         { const mnom = /^([\p{L}_][\p{L}\p{N}_]*)\s*=[^=]/u.exec(ls[ls.length - 1] || ''); ultNom = mnom && ls.length === 1 ? mnom[1] : null; }
-        o.push(ls.map((l) => { if (/^\s*fplot\s*\(/.test(l)) l = l.replace(/\s*==\s*/g, ' = ').replace(/puntos\(\[([^\]]*)\]\)/g, (m0, q) => 'puntos = [' + q.split(';').map((f) => f.split(',').map((s) => s.trim()).join(' ')).join('; ') + ']');          // vuelve a la forma de Hekatan LISP: «ec_1 = …», «puntos = [x y]»
-          l = adiff(l).replace(/^(\s*)fplot\s*\((.*)\[\s*([^\],]+?)\s*[, ]\s*([^\],]+?)\s*\]\s*\)\s*$/, '$1#fplot($2[$3 $4])'); return l.replace(/\s+%\s*(.*)$/, " '$1"); }).join('\n'));
+        o.push(ls.map((l) => { if (/^\s*fplot\s*\(/.test(l)) l = l.replace(/==\s*\[([^\]]*)\]/g, (m0, q) => '== [' + q.split(';').map((f) => f.split(',').map((s) => s.trim()).join(' ')).join('; ') + ']').replace(/\s*==\s*/g, ' = ').replace(/puntos\(\[([^\]]*)\]\)/g, (m0, q) => 'puntos = [' + q.split(';').map((f) => f.split(',').map((s) => s.trim()).join(' ')).join('; ') + ']');          // vuelve a la forma de Hekatan LISP: «ec_1 = …», «puntos = [x y]»
+          l = aLlaves(adiff(l)).replace(/^(\s*)fplot\s*\((.*)\[\s*([^\],]+?)\s*[, ]\s*([^\],]+?)\s*\]\s*\)\s*$/, '$1#fplot($2[$3 $4])'); return l.replace(/\s+%\s*(.*)$/, " '$1"); }).join('\n')); if (x.modo === 2) o[o.length - 1] = '#noc\n' + o[o.length - 1] + '\n#equ';
       } else if (x.t === 'slider') pend = x;
       else if (x.t === 'cad') o.push('#autolisp\n' + String(x.codigo || '').replace(/\s+$/, '') + '\n#fin');
       else if (x.t === 'raw') o.push(String(x.text || '').replace(/\s+$/, ''));

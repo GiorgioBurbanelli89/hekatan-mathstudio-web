@@ -76,6 +76,7 @@
     for (const k of ['a', 'b']) if (a[k]) o[k] = sust(a[k], m);
     if (a.args) o.args = a.args.map((x) => sust(x, m));
     if (a.items) o.items = a.items.map((x) => sust(x, m));
+    if (a.rows) o.rows = a.rows.map((f) => f.map((x) => sust(x, m)));          // p(x) = [1; x; x²] → p(0): también dentro de las matrices
     return o;
   }
   function derivaParam(a, ps) {
@@ -110,7 +111,13 @@
         return '(' + op + ' ' + T(a.a, c) + ' ' + T(a.b, c) + ')';
       }
       case 'call': return llamada(a, c);
-      case 'mat': return '(vec ' + a.rows.map((r) => '(vec ' + r.map((x) => T(x, c)).join(' ') + ')').join(' ') + ')';          // [a,b;c,d] con letras: matriz simbólica (se dibuja como matriz)
+      case 'mat': {
+        const F = a.rows.map((r) => r.map((x) => T(x, c)));
+        if (F.length > 1 && F.every((r) => r.length === 1 && r[0].startsWith('(vec '))) {          // por BLOQUES: A = [p(0); p(1); …] con p(x) un vector → cada vector es una FILA de A (como Hekatan LISP)
+          const fs = F.map((r) => leeArbol(r[0]).slice(1)); if (fs.every((r) => r.length === fs[0].length && r.every((q) => Array.isArray(q) && q[0] === 'vec' && q.length === 2))) return '(vec ' + fs.map((r) => '(vec ' + r.map((q) => lisp("(simplify '" + ser(q[1]) + ')')).join(' ') + ')').join(' ') + ')';
+        }
+        return '(vec ' + F.map((r) => '(vec ' + r.join(' ') + ')').join(' ') + ')';
+      }          // [a,b;c,d] con letras: matriz simbólica (se dibuja como matriz)
     }
     throw new Error('sin forma simbólica: ' + a.t);
   }
@@ -123,15 +130,18 @@
     if (a && a.t === 'call' && MOTOR_MAT[a.f] && a.f !== 'det' && a.args.length === 1) return MOTOR_MAT[a.f] + matrizMotor(a.args[0], c, a.f === 'transpose') + ')';          // cof(A)ᵀ, inv(adj(A))…: anidadas, todo en el motor
     if (a && (a.t === 'bin' || a.t === 'neg') && esMatL(a, c, 0)) return "'" + lisp("(meval '" + matCod(a, c) + ')');          // det(K − λ·M), (S_A·S_B)ᵀ: primero la operación de matrices (meval)
     if (!a || a.t !== 'mat') throw new Error('det, adj, inv y transpose simbólicos piden una matriz con letras, p. ej. A = [a, b; c, d]');
+    if (a.rows.length > 1 && a.rows.every((r) => r.length === 1)) { const q = aAst(T(a, c)); if (q.t === 'mat' && q.rows[0].length > 1) a = q; }          // escrita por bloques: [p(0); p(1)]
     if (a.rows.length > 6 || (!rect && a.rows.some((r) => r.length !== a.rows.length))) throw new Error('matriz simbólica: cuadrada, de hasta 6 × 6');
     return '(vector ' + a.rows.map((r) => '(vector ' + r.map((x) => "'" + T(x, c)).join(' ') + ')').join(' ') + ')';
   }
   // ¿es una MATRIZ de letras (literal, nombre que la guarda, inv/adj/cof/transpose de una, o una operación con ellas)? Para el camino meval de T
+  // p(x) con «p(x) = [1, x, x²]» en la hoja: el vector ya con su argumento (para p(x)·C en el motor)
+  function funMat(a, c) { const u = c.env.f && c.env.f[a.f]; if (!u || u.lines || !u.b || u.b.t !== 'mat' || u.p.length !== a.args.length) return null; const m = {}; u.p.forEach((p, i) => { m[p] = a.args[i]; }); return sust(u.b, m); }
   function esMatL(a, c, prof) {
     if (!a || typeof a !== 'object' || prof > 30) return false;
     if (a.t === 'paren') return esMatL(a.a, c, prof + 1);
     if (a.t === 'mat') return true;
-    if (a.t === 'call') return !!MOTOR_MAT[a.f] && a.f !== 'det';
+    if (a.t === 'call') return !!MOTOR_MAT[a.f] && a.f !== 'det' || !!funMat(a, c);
     if (a.t === 'id') return !!matNum(a, c) || (!!(c.env.l && a.n in c.env.l) && esMatL(c.env.l[a.n], c, prof + 1));
     if (a.t === 'neg') return esMatL(a.a, c, prof + 1);
     if (a.t === 'bin' && a.op !== '^') return esMatL(a.a, c, prof + 1) || esMatL(a.b, c, prof + 1);
@@ -152,7 +162,7 @@
       case 'mat': return '(vector ' + a.rows.map((r) => '(vector ' + r.map((x) => T(x, c)).join(' ') + ')').join(' ') + ')';
       case 'neg': return '(* -1 ' + matCod(a.a, c) + ')';
       case 'bin': { const op = { '+': '+', '-': '-', '*': '*', imp: '*', '/': '/' }[a.op]; if (!op) return T(a, c); const ca = matCod(a.a, c), cb = matCod(a.b, c); if (op === '*' && esMatL(a.a, c, 0) && esMatL(a.b, c, 0)) { const dim = (q) => /^\((\d+) (\d+)\)$/.exec(lisp("(let ((x (meval '" + q + "))) (if (and (vectorp x) (> (length x) 0) (vectorp (aref x 0))) (list (length x) (length (aref x 0))) nil))")), ma = dim(ca), mb = dim(cb); if (ma && mb && ma[2] !== mb[1] && ma[2] === '1' && ma[1] === mb[1]) return '(* (mtransp ' + ca + ') ' + cb + ')'; } return '(' + op + ' ' + ca + ' ' + cb + ')'; }          // columna·matriz dentro de una fórmula guardada (N = base·C⁻¹ y luego N·[1; 1; 1]): fila·matriz, como en T
-      case 'call': if (MOTOR_MAT[a.f] && a.f !== 'det' && a.args.length === 1) return lisp(MOTOR_MAT[a.f] + matrizMotor(a.args[0], c, a.f === 'transpose') + ')'); return T(a, c);
+      case 'call': if (funMat(a, c)) return matCod(funMat(a, c), c); if (MOTOR_MAT[a.f] && a.f !== 'det' && a.args.length === 1) return lisp(MOTOR_MAT[a.f] + matrizMotor(a.args[0], c, a.f === 'transpose') + ')'); return T(a, c);
     }
     return T(a, c);
   }
@@ -249,7 +259,7 @@
       const v = a.args[1].n, sv = simb(v), crudo = lisp("(simplify '" + T(a.args[0], c) + ')'), cuerpo = leeArbol(crudo);
       let prim; const m = lisp("(integ-var '" + crudo + " '" + sv + ')');          // primitiva del motor de Hekatan LISP (1/x → ln x, polinomios, sin, cos, exp…)
       if (!m.includes('no-elem') && !m.startsWith('(integ')) prim = leeArbol(m); else prim = primitiva(cuerpo, sv);          // si el motor no puede, queda mi integrador sencillo
-      if (a.args.length === 2) return ser(['+', prim, 'C']);
+      if (a.args.length === 2) return c.env && c.env.sinC ? ser(prim) : ser(['+', prim, 'C']);
       return ser(pliega(['-', sustT(prim, sv, leeArbol(T(a.args[3], c))), sustT(prim, sv, leeArbol(T(a.args[2], c)))]));
     }
     if (f === 'solve' || f === 'despejar') return despeja(a, c);
@@ -280,6 +290,20 @@
     if (d2 !== '0' && !d2.includes(sd)) {
       const ta = lisp("(simplify '(/ " + d2 + ' 2))'), tb = lisp("(simplify '" + ser(sustT(leeArbol(dF), sd, '0')) + ')'), tc = lisp("(simplify '" + ser(sustT(leeArbol(tF), sd, '0')) + ')');
       const disc = lisp("(simplify '(- (* " + tb + ' ' + tb + ') (* 4 (* ' + ta + ' ' + tc + '))))');
+      { // coeficientes numéricos: √32/8 → √2/2, √(4/3)/2 → √3/3 (se sacan los cuadrados de la raíz)
+        const fr = (t) => { const m = /^(-?\d+)(?:\/(\d+))?$/.exec(t) || /^\(\/ (-?\d+) (\d+)\)$/.exec(t); return m ? [parseInt(m[1], 10), parseInt(m[2] || '1', 10)] : null; }, mcd = (x, y) => y ? mcd(y, x % y) : Math.abs(x);
+        const A = fr(ta), Bq = fr(tb), Dq = fr(disc);
+        if (A && Bq && Dq && Dq[0] > 0 && Dq[0] * Dq[1] < 1e9) {
+          let m = Dq[0] * Dq[1], k = 1; for (let q = 2; q * q <= m; q++) while (m % (q * q) === 0) { m /= q * q; k *= q; }          // √(p/q) = k·√m/q
+          const q2 = (n, d) => { if (d < 0) { n = -n; d = -d; } const g = mcd(n, d) || 1; return [n / g, d / g]; };
+          const c0 = q2(-Bq[0] * A[1], 2 * A[0] * Bq[1]), c1 = q2(k * A[1], 2 * A[0] * Dq[1]), tx = (f) => f[1] === 1 ? String(f[0]) : '(/ ' + f[0] + ' ' + f[1] + ')';
+          const raiz = (sg) => { const n = Math.abs(c1[0]), neg = (c1[0] < 0) !== (sg < 0);
+            if (m === 1) { const t = q2(c0[0] * c1[1] + (neg ? -1 : 1) * n * c0[1], c0[1] * c1[1]); return tx(t); }
+            let t = '(sqrt ' + m + ')'; if (n !== 1) t = '(* ' + n + ' ' + t + ')'; if (c1[1] !== 1) t = '(/ ' + t + ' ' + c1[1] + ')';
+            return c0[0] === 0 ? (neg ? '(* -1 ' + t + ')' : t) : '(' + (neg ? '-' : '+') + ' ' + tx(c0) + ' ' + t + ')'; };
+          c.crudo = true; return '(vec ' + raiz(1) + ' ' + raiz(-1) + ')';
+        }
+      }
       const R = (sg) => { const r = lisp("(simplify '(/ (" + sg + ' (- ' + tb + ') (sqrt ' + disc + ')) (* 2 ' + ta + ')))'); return lisp("(simplify '" + ser(pliega(leeArbol(r))) + ')'); };          // √16/2 → 2
       return '(vec ' + R('+') + ' ' + R('-') + ')';
     }

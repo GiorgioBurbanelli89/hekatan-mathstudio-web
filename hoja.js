@@ -120,6 +120,7 @@
     d.innerHTML = '<div class="raw-bar"><b>Código de Hekatan LISP</b><span>Math Studio todavía no dibuja esta parte; se guarda tal cual. Para verla: «λ Abrir en Hekatan LISP» (arriba)</span></div>';
     const ta = document.createElement('textarea'); ta.spellcheck = false; ta.value = texto; ta.rows = Math.min(14, Math.max(2, texto.split('\n').length)); d.appendChild(ta); c.appendChild(d);
     const r = { t: 'raw', el: d, ta, oculto: !!oculto }; reg.push(r);
+    if (/^\s*#(voz|modo|salto|salto_pagina|pagebreak)\b/.test(texto)) d.classList.add('oculto');          // narración y avisos para Hekatan LISP: no se dibujan (se guardan; se ven con «Ver ocultos»)
     if (HK.graf3 && HK.graf3.es(texto)) {          // #contourf/#map, #surf, #tabla, #modelo3d: se dibujan AQUÍ con los valores de la hoja (graficos3.js, mismos scripts que Hekatan LISP)
       d.classList.add('dib'); d.querySelector('.raw-bar').innerHTML = '<b>Gráfica</b><span>de Hekatan LISP · con los valores de la hoja</span><button type="button" class="dib-cod" title="Mostrar / ocultar el código">‹› código</button>';
       const vista = document.createElement('div'); vista.className = 'dib-vista'; d.insertBefore(vista, ta); ta.style.display = 'none';
@@ -228,17 +229,26 @@
       if (q) { const c = q.c >= 2 ? q.c : 2, r = q.c >= 2 ? q.r : q.a.length / 2; for (let i = 0; i < r; i++) pts.push([+q.a[i * c], +q.a[i * c + 1]]); }
       return false;
     });
+    let eje = 'x';          // variable del eje: «x», o la única letra libre de la fórmula (ξ, n, t…), como Hekatan LISP
+    for (const a of args) {
+      const ex = a.t === 'bin' && a.op === '==' ? a.b : a; if (ex.t === 'mat' || ex.t === 'vec') continue;
+      const prueba = (v) => HK.evalua(ex, { v: Object.assign({}, env.v, { [v]: (lo + hi) / 2 }), f: env.f, l: env.l });
+      try { prueba('x'); } catch (e) { const m = /^indef:(.+)$/.exec(e.message); if (m && /^[a-zα-ω]$/.test(m[1]) && m[1] !== 'x') { try { prueba(m[1]); eje = m[1]; } catch (e2) { /* faltan más letras: queda el aviso de siempre */ } } }
+      if (eje !== 'x') break;
+    }
     args.forEach((a, k) => {
       let ex = a, nom = 'f' + (k + 1);
       if (a.t === 'bin' && a.op === '==') { ex = a.b; if (a.a.t === 'id') nom = a.a.n; }          // «ec_1 == 5 − 2x»: la curva se llama ec_1 (leyenda), como Hekatan LISP
+      if (ex.t === 'mat' && ex.rows.every((f) => f.length === 2) || ex.t === 'vec' && ex.items.length === 2) {          // «SAP2000 = [x y; x y]» de Hekatan LISP: la serie escrita en la propia gráfica
+        series.push({ nom, p: (ex.rows || [ex.items]).map((f) => f.map((q) => +num(q))), col: k }); return; }
       if (ex.t === 'id' && ex.n !== 'x') {          // «Q4 = P_q4» con P_q4 una matriz N×2 calculada en la hoja: SERIE de puntos (x, y), no una curva (HojaNumerica.EsSerieCalculada de Hekatan LISP)
         let v = null; try { v = num(ex); } catch (e) { v = null; }
         if (v && HK.M && HK.M.esM(v) && v.c === 2 && v.r >= 1) { const p = []; for (let i = 0; i < v.r; i++) p.push([+v.a[2 * i], +v.a[2 * i + 1]]); series.push({ nom, p, col: k }); return; }
       }
-      ys.push(xs.map((x) => { try { return HK.evalua(ex, { v: Object.assign({}, env.v, { x }), f: env.f, l: env.l }); } catch (e) { if (/^indef:x?$/.test(e.message) === false && k === 0 && x === lo) throw e; return NaN; } }));
+      ys.push(xs.map((x) => { try { return HK.evalua(ex, { v: Object.assign({}, env.v, { [eje]: x }), f: env.f, l: env.l }); } catch (e) { if (/^indef:x?$/.test(e.message) === false && k === 0 && x === lo) throw e; return NaN; } }));
       nombres.push(nom);
     });
-    return { xs, ys, nombres, pts, series };
+    return { xs, ys, nombres, pts, series, eje };
   }
   // fmapa(f(x,y), [x0,x1], [y0,y1])  y  fsuperficie(f(x,y), [x0,x1], [y0,y1], az, el)
   function malla2(args, env) {
@@ -323,7 +333,7 @@
     if (hv.k === 'curvas') {
       const { L, T, w, h, mn, mx, x0, x1, g } = hv; if (px < L || px > L + w || py < T || py > T + h) return;
       const xv = x0 + (px - L) / w * (x1 - x0); let ik = 0; for (let i = 1; i < g.xs.length; i++) if (Math.abs(g.xs[i] - xv) < Math.abs(g.xs[ik] - xv)) ik = i;
-      const X = L + (g.xs[ik] - x0) / (x1 - x0) * w, lin = ['x = ' + fv(g.xs[ik])];
+      const X = L + (g.xs[ik] - x0) / (x1 - x0) * w, lin = [(g.eje || 'x') + ' = ' + fv(g.xs[ik])];
       c.strokeStyle = 'rgba(20,20,20,.65)'; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(X, T); c.lineTo(X, T + h); c.stroke(); c.setLineDash([]);
       g.ys.forEach((ys, s) => { const v = ys[ik]; if (!isFinite(v)) return; lin.push((g.nombres[s] || 'serie ' + (s + 1)) + ' = ' + fv(v)); c.fillStyle = PAL[s % PAL.length]; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(X, T + h - (v - mn) / (mx - mn) * h, 4.5, 0, 7); c.fill(); c.stroke(); });
       (g.series || []).forEach((s) => {          // series de datos: el valor en la x del cursor sobre la polilínea (interpolado en el tramo que la contiene; si la curva pasa varias veces, el tramo más cercano al cursor) o el punto más cercano
@@ -417,7 +427,7 @@
         if (q.pto) { c.fillStyle = q.pc || '#f0b323'; c.beginPath(); c.arc(bx + 18, yy - 1, 4.5, 0, 7); c.fill(); }
         const [b0, s0] = parte(q.nm); c.fillStyle = '#222'; c.textAlign = 'left'; c.font = 'italic 12px serif'; c.fillText(b0, bx + 34, yy + 3); if (s0) { const a = c.measureText(b0).width; c.font = 'italic 9px serif'; c.fillText(s0, bx + 34 + a + 1, yy + 7); }
       });
-      if (g.ys.length || !(g.series || []).length) { c.fillStyle = '#333'; c.font = 'italic 12px serif'; c.textAlign = 'center'; c.fillText('x', L + w / 2, H - 6); }          // solo series de datos: el eje NO es la «x» de una fórmula (Hekatan LISP no rotula ejes de series); no se pone una «x» genérica
+      if (g.ys.length || !(g.series || []).length) { c.fillStyle = '#333'; c.font = 'italic 12px serif'; c.textAlign = 'center'; c.fillText(g.eje || 'x', L + w / 2, H - 6); }          // solo series de datos: el eje NO es la «x» de una fórmula (Hekatan LISP no rotula ejes de series); no se pone una «x» genérica
     }
   }
 
@@ -506,11 +516,13 @@
   function resolver(forzar) {
     if (calcManual && !forzar) return;          // «Celdas a mano»: solo se calcula al ejecutar
     reg.sort((a, b) => (a === b || !a.el || !b.el) ? 0 : (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);          // las fórmulas dentro de un párrafo van en el orden del documento
-    const env = { v: {}, f: {}, l: {} }, S = HK.simb; HK.entorno = env; HK.M.reinicia(); let hayPesado = '';
+    const env = { v: {}, f: {}, l: {}, sinC: document.body.classList.contains('lisp') }, S = HK.simb;          // sinC: hoja de Hekatan LISP, «∫ f dx» es la primitiva sin «+ C» (igual que su motor)
+    HK.entorno = env; HK.M.reinicia(); let hayPesado = '';
     const sim = (e) => S.resuelve(e, env);
     const hechos = new Set();
     agrupaProgramas();          // for / while / if … end tecleados fila por fila en nodos
-    function paso(r) {          // el cálculo de UNA fila (sale aparte para que tic … toc pueda repetir el tramo)
+    function paso(r) { paso0(r); const f = r.ed.fila, u = f[f.length - 1]; if (u && u.t === 'c' && u.s === '=' && f.some((q) => q.t === 'sol')) u._vis = '→'; }          // «a = b → x»: el despeje lleva flecha (como Hekatan LISP)
+    function paso0(r) {          // el cálculo de UNA fila (sale aparte para que tic … toc pueda repetir el tramo)
       const txt = r.ed.texto();
       const valorRes = (v) => valorRes0(r.uSal && v !== null && typeof v === 'object' ? HK.convierte(v, r.uSal) : v);          // «unidad» de la fila: el resultado se muestra en esa unidad (como el unitOverride de Mathcad)
       let s; try { s = HK.sentencia(txt); } catch (e) { s = { k: 'vacia' }; }
@@ -532,7 +544,10 @@
         } else if (s.k === 'muestra') {
           marcaIgual(r.ed, 'evalua', r.modo === 1 ? '→' : null);
           let numInt = false;          // «∫ x² dx =» con límites: el «=» EJECUTA la integral (numérica, Gauss), como en el WPF; no hace falta «y = ∫…»
-          if (r.modo !== 1 && S.tieneSimb(s.e) && soloIntegral(s.e)) {
+          if (env.sinC && !numHoja && r.auto && !r.editado && s.e.t === 'call' && s.e.f === 'integral' && s.e.args.length === 4) {          // «Area{f @ x = a : b}» suelta en una hoja SIMBÓLICA de Hekatan LISP: valor exacto (1/3, ln 2, 0); si el motor no puede, Gauss
+            try { const x = sim(s.e), t = JSON.stringify(x); if (!/"(sin|cos|tan|integral)"/.test(t)) { r.ed.resultado = { sim: '=', fila: HK.aFilas(x) }; numInt = true; } } catch (e) { if (e.message === 'motor:cargando') throw e; }
+          }
+          if (!numInt && r.modo !== 1 && S.tieneSimb(s.e) && soloIntegral(s.e)) {
             env.numInt = true;
             try { r.ed.resultado = valorRes(HK.evalua(s.e, env)); numInt = true; } catch (e) { if (e.pesado) throw e; numInt = false; } finally { env.numInt = false; }
           }
@@ -545,10 +560,20 @@
         } else if (s.k === 'def') {
           marcaIgual(r.ed, 'define');
           let simbolica = S.tieneSimb(s.r);
+          if (env.sinC && !numHoja && simbolica && s.muestra && s.l.t === 'id' && r.auto && !r.editado && r.modo !== 1 && soloIntegral(s.r)) {          // «k = Area{…}» en una hoja SIMBÓLICA de Hekatan LISP: el valor EXACTO (11/20, 1/3), definido y a la vista
+            try { const x = sim(s.r), t = JSON.stringify(x); if (!/"(sin|cos|tan|integral)"/.test(t)) { env.l[s.l.n] = x; delete env.v[s.l.n]; r.ed.resultado = { sim: '=', fila: HK.aFilas(x) }; return; } } catch (e) { if (e.message === 'motor:cargando') throw e; }
+          }
+          if (env.sinC && numHoja && simbolica && s.muestra && s.l.t === 'id' && r.auto && !r.editado && soloIntegral(s.r)) {          // hoja numérica, integral SIN variables de la hoja (∫ r² dr de 0 a 1): la fracción exacta, como Hekatan LISP (2/3 y no 0.666667)
+            const ids = new Set(), de = new Set(); (function rec(n) { if (!n || typeof n !== 'object') return; if (n.t === 'id') ids.add(n.n); if (n.t === 'call' && n.f === 'integral') de.add(n.args[1].n); if (n.t === 'call' && n.f !== 'integral') ids.add('()'); for (const k in n) rec(n[k]); })(s.r);
+            if ([...ids].every((q) => de.has(q))) try {
+              const x = sim(s.r), q = x.t === 'neg' ? x.a : x, den = q.t === 'bin' && q.op === '/' && q.b.t === 'num' ? q.b.v : 1;
+              if ((q.t === 'num' || (q.t === 'bin' && q.op === '/' && q.a.t === 'num' && q.b.t === 'num') || (q.t === 'bin' && q.op === '/' && q.a.t === 'neg' && q.b.t === 'num')) && den <= 5000) { env.v[s.l.n] = HK.evalua(x, env); delete env.l[s.l.n]; r.ed.resultado = { sim: '=', fila: HK.aFilas(x) }; return; }
+            } catch (e) { if (e.message === 'motor:cargando') throw e; }
+          }
           if (simbolica && s.l.t === 'id' && r.modo !== 1 && soloIntegral(s.r)) {          // «K = … integral(…)»: numérica (Gauss) si todo se puede evaluar; si no, queda simbólica
             env.numInt = true; try { env.v[s.l.n] = HK.evalua(s.r, env); delete env.l[s.l.n]; simbolica = null; } catch (e) { if (e.pesado) throw e; simbolica = true; } finally { env.numInt = false; }
           }
-          if (simbolica === null) return;
+          if (simbolica === null) { if (s.muestra) r.ed.resultado = valorRes(env.v[s.l.n]); return; }          // «k = ∫… =»: define Y enseña el valor (antes no mostraba nada)
           if (s.muestra && s.l.t === 'id' && !simbolica) {          // «a = expr =»: define y enseña el valor
             try { const v = HK.evalua(s.r, env); env.v[s.l.n] = v; delete env.l[s.l.n]; r.ed.resultado = valorRes(v); marcaIgual(r.ed, 'define'); return; } catch (e) { if (e.pesado) throw e; }          // si el atajo no puede (funciones con cuerpo, simbólico…), sigue por la definición normal y muestra como lo hacía la línea de eco
           }
@@ -559,12 +584,16 @@
           }
           if (s.l.t === 'call' && s.l.args.every((a) => a.t === 'id')) env.f[s.l.f] = { p: s.l.args.map((a) => a.n), b: cuerpo };
           else if (s.l.t === 'id') {
-            if (simbolica) { env.l[s.l.n] = cuerpo; if (s.muestra) r.ed.resultado = { sim: r.modo === 1 ? '→' : '=', fila: HK.aFilas(cuerpo) }; }          // «k = ∫∫… =»: define Y enseña el resultado simbólico (antes quedaba sin nada)
-            else { try { env.v[s.l.n] = HK.evalua(cuerpo, env); delete env.l[s.l.n]; } catch (e) { if (e.pesado) throw e; env.l[s.l.n] = cuerpo; } if (s.muestra) { const idn = { t: 'id', n: s.l.n }; try { r.ed.resultado = valorRes(HK.evalua(idn, env)); } catch (e) { if (e.pesado) throw e; r.ed.resultado = { sim: '=', fila: HK.aFilas(sim(idn)) }; } } }          // «x = expr =»: el valor (o su forma simbólica) como lo mostraba la línea de eco «x»
+            const usaSe = (n) => !!n && typeof n === 'object' && (n.t === 'id' && n.n === s.l.n || ['a', 'b'].some((k) => usaSe(n[k])) || (n.args || n.items || n.terms || []).some(usaSe) || (n.rows || []).some((f) => f.some(usaSe)));
+            const olvida = () => { if (document.body.classList.contains('lisp') && !usaSe(cuerpo)) delete env.v[s.l.n]; };          // «f_p = 1.667» y después «f_p = P_u/(B·Y)» con letras: el número viejo ya no vale
+            if (simbolica) { env.l[s.l.n] = cuerpo; olvida(); if (s.muestra) r.ed.resultado = { sim: r.modo === 1 ? '→' : '=', fila: HK.aFilas(cuerpo) }; }          // «k = ∫∫… =»: define Y enseña el resultado simbólico (antes quedaba sin nada)
+            else { try { env.v[s.l.n] = HK.evalua(cuerpo, env); delete env.l[s.l.n]; } catch (e) { if (e.pesado) throw e; env.l[s.l.n] = cuerpo; olvida(); } if (s.muestra) { const idn = { t: 'id', n: s.l.n }; try { r.ed.resultado = valorRes(HK.evalua(idn, env)); } catch (e) { if (e.pesado) throw e; r.ed.resultado = { sim: '=', fila: HK.aFilas(sim(idn)) }; } } }          // «x = expr =»: el valor (o su forma simbólica) como lo mostraba la línea de eco «x»
           }
         }
       } catch (e) {
         const m = /^indef:(.*)$/.exec(e.message);
+        const letraSola = (n) => !!n && typeof n === 'object' && (n.t === 'call' && /^(inv|det|adj|cof|transpose)$/.test(n.f) && !!n.args[0] && n.args[0].t === 'id' && !(n.args[0].n in env.v) && !(n.args[0].n in env.l) || ['a', 'b', 'e', 'r'].some((k) => letraSola(n[k])) || (n.args || []).some(letraSola));
+        if (r.auto && !r.editado && document.body.classList.contains('lisp') && /simbólicos piden una matriz/.test(e.message) && letraSola(s)) { r.ed.resultado = null; return; }          // «F = K⁻¹» con K sin datos: es una fórmula de la explicación, se dibuja sin resultado
         r.ed.resultado = e.message === 'motor:cargando' ? { kind: 'aviso', texto: 'cargando el motor simbólico…' } : m ? { kind: 'aviso', texto: 'sin definir: ' + m[1] } : e.pesado ? { kind: 'aviso', texto: '⚠ ' + e.message } : { kind: 'err', texto: e.message };
         if (e.pesado) hayPesado = e.message;
       }

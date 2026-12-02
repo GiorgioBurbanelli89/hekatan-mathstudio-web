@@ -231,5 +231,7 @@
 "226 Plasticidad J2 en un punto - retorno radial paso a paso, prueba elastica, funcion de fluencia, endurecimiento lineal y cilindro de von Mises contra Hekatan CAE.lisp",
 "227 Dano del hormigon en traccion con ablandamiento - barra de 1, 2 y 4 elementos, energia de fractura Gf y longitud caracteristica contra Hekatan CAE.lisp",
 "228 Envolvente biaxial del hormigon - ensayos de Kupfer contra Drucker-Prager y Lubliner (CDP), por que apretado en dos direcciones resiste mas, Hekatan CAE.lisp",
-"229 Dano ductil del acero de la soldadura - triaxialidad, Rice-Tracey y Johnson-Cook, D lineal, uf igual a 2Gf sobre sy y elemento que se borra, Hekatan CAE.lisp"
+"229 Dano ductil del acero de la soldadura - triaxialidad, Rice-Tracey y Johnson-Cook, D lineal, uf igual a 2Gf sobre sy y elemento que se borra, Hekatan CAE.lisp",
+"230 Analisis isogeometrico - por que no son elementos finitos clasicos, B-splines y NURBS deducidas, cascara de Kirchhoff-Love sin giros y Scordelis-Lo.lisp",
+"231 Elementos finitos clasicos y modernos - Lagrange y Hermite contra NURBS (isogeometrico), voladizo, vibracion, Scordelis-Lo, cilindro y hemisferio.lisp"
 ]
