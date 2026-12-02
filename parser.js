@@ -12,7 +12,7 @@
       if (m) { t.push({ k: 'unit', s: m[1].replace('μ', 'µ') }); i += m[0].length; continue; }
       m = /^'([A-Za-zµμΩ°%Å]+)/.exec(s.slice(i));          // unidad: SIEMPRE con apóstrofo ('kN, 'm^2, 10'kN)
       if (m) { t.push({ k: 'unit', s: m[1].replace('μ', 'µ') }); i += m[0].length; continue; }
-      m = /^[A-Za-zͰ-Ͽ℀-⅏][A-Za-zͰ-Ͽ0-9]*(_\{[^{}]+\}|_[A-Za-z0-9Ͱ-Ͽ]+(?:_[A-Za-z0-9Ͱ-Ͽ]+)*)?/.exec(s.slice(i));          // T_C_x: varios «_» (Hekatan LISP los usa en nombres)
+      m = /^[A-Za-zͰ-Ͽ℀-⅏][A-Za-zͰ-Ͽʰ-˿0-9]*(_\{[^{}]+\}|_[A-Za-z0-9Ͱ-Ͽʰ-˿]+(?:_[A-Za-z0-9Ͱ-Ͽʰ-˿]+)*)?/.exec(s.slice(i));          // T_C_x: varios «_» (Hekatan LISP los usa en nombres)
       if (m) { t.push({ k: 'id', s: m[0].replace(/[{}]/g, '') }); i += m[0].length; continue; }          // M_{i,j}: subíndice con coma (elemento de matriz)
       if (s.startsWith('.*', i) || s.startsWith('./', i) || s.startsWith('.^', i)) { t.push({ k: 'op', s: s.substr(i, 2) }); i += 2; continue; }          // elemento a elemento (MATLAB / Hekatan LISP)
       if (s.startsWith('==', i)) { t.push({ k: 'op', s: '==' }); i += 2; continue; }
