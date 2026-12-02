@@ -198,7 +198,7 @@
   function pintaRecientes() {
     const c = $('recientes'); if (!c) return; const l = recientes().filter((r) => r && typeof r.n === 'string' && typeof r.t !== 'undefined'); c.innerHTML = '';
     if (!l.length) { const b = document.createElement('button'); b.disabled = true; b.textContent = '(ninguno todavía)'; c.appendChild(b); return; }
-    l.forEach((r) => { const b = document.createElement('button'); b.textContent = r.n; b.onclick = () => { H().abre(r.t); estado('Abierto: ' + r.n); setTimeout(pagina, 50); recuerda(r.n, r.t); }; c.appendChild(b); });
+    l.forEach((r) => { const b = document.createElement('button'); b.textContent = r.n; b.onclick = () => { H().abre(migra(r.t)); estado('Abierto: ' + r.n); setTimeout(pagina, 50); recuerda(r.n, r.t); }; c.appendChild(b); });
   }
   function guardaComo() { const n = prompt('Nombre del archivo', 'hoja'); if (!n) return; const nom = n.replace(/\.hmath$/i, ''); H().descarga(nom); recuerda(nom + '.hmath', H().guarda()); estado('Guardado: ' + nom + '.hmath'); }
   function guarda() { H().descarga(); recuerda('hoja.hmath', H().guarda()); }
@@ -872,13 +872,33 @@
   // Celular: al cambiar de app o de pestaña Android puede DESCARTAR la página y recargarla al volver → salía la hoja por defecto.
   // La hoja se guarda en sessionStorage (vive con la pestaña) al ocultarse y se restaura al recargar la MISMA dirección.
   const SES = 'hk-ms-sesion';
-  function guardaSesion() { try { sessionStorage.setItem(SES, JSON.stringify({ h: location.hash, t: H().guarda(), ea: HK.ejActual || null, ef: HK.ejArchivo || null, lf: HK.lispFuente || null, y: $('area').scrollTop, n: document.title })); } catch (e) { /* sin almacenamiento: no pasa nada */ } }
+  // Versión del formato guardado: 2 = el importador de .lisp ya lee «[1 x y]» y «#| …» (1-dic-2026). Una hoja guardada antes (sesión o «recientes»)
+  // trae esas líneas como «Bloque Hekatan LISP» crudo: al abrirla se re-importan los bloques que el importador de hoy sí entiende.
+  const FMT = 2;
+  const DIBUJO = /^\s*#(dibujo|dibujar|surf|map|contourf|tabla|modelo3d|fplot|anim|slider|autolisp|beam|frame)\b/;
+  function migra(t) {
+    let d; try { d = JSON.parse(t); } catch (e) { return t; } if (!d || !Array.isArray(d.items) || !HK.hlisp) return t;
+    let cambio = false; const out = [];
+    for (const x of d.items) {
+      if (x && x.t === 'raw' && typeof x.text === 'string' && !DIBUJO.test(x.text)) {
+        let its = null; try { its = HK.hlisp.importa(x.text).items; } catch (e) { its = null; }
+        if (its && its.length && its.every((q) => q.t !== 'raw')) { its.forEach((q, k) => { if (x.oculto) q.oculto = true; if (k === 0 && x.mismaLinea) q.mismaLinea = true; out.push(q); }); cambio = true; continue; }
+      }
+      out.push(x);
+    }
+    if (!cambio) return t; d.items = out; return JSON.stringify(d);
+  }
+  HK.migraHoja = migra;
+  function guardaSesion() { try { sessionStorage.setItem(SES, JSON.stringify({ v: FMT, h: location.hash, t: H().guarda(), ea: HK.ejActual || null, ef: HK.ejArchivo || null, lf: HK.lispFuente || null, y: $('area').scrollTop, n: document.title })); } catch (e) { /* sin almacenamiento: no pasa nada */ } }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardaSesion(); });
   window.addEventListener('pagehide', guardaSesion);
   function restauraSesion() {
     let s = null; try { s = JSON.parse(sessionStorage.getItem(SES) || 'null'); } catch (e) { return false; }
-    if (!s || !s.t || s.h !== location.hash) return false;
-    try { H().abre(s.t); } catch (e) { return false; }
+    if (!s || !s.t || s.h !== location.hash) return false;          // la clave es SOLO el #…: «?v=224» (anti-caché) no cuenta
+    { const ej = /^#ej=(.+)$/.exec(location.hash || ''); if (ej) { let q = ej[1]; try { q = decodeURIComponent(q); } catch (e) { } if (String(s.ea || '') !== q && String(s.ef || '') !== q) return false; } }          // «#ej=N» y la sesión es de OTRA hoja → se abre la N limpia
+    if ((s.v || 1) < FMT && s.ef && /\.(lisp|hlisp)$/i.test(s.ef)) { abreEjemplo(HK.dirHlisp() + s.ef); return true; }          // sesión de antes de un EJEMPLO: se abre de nuevo desde su .lisp (con el importador de hoy)
+    const t = (s.v || 1) < FMT ? migra(s.t) : s.t;          // sesión de antes: bloques crudos que hoy se leen → se dibujan
+    try { H().abre(t); } catch (e) { return false; }
     HK.ejActual = s.ea; HK.ejArchivo = s.ef; HK.lispFuente = s.lf;
     const nom = String(s.n || '').split(' — Hekatan Math Studio')[0]; estado(nom && nom !== 'Hekatan Math Studio' ? 'Abierto: ' + nom : 'Hoja restaurada');
     setTimeout(() => { pagina(); $('area').scrollTop = s.y || 0; }, 80); return true;
