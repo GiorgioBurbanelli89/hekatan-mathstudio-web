@@ -185,6 +185,12 @@
       if (t === '#show') { vacia(); oculto = false; continue; }
       if (t.startsWith('#:') && /\$[^$]+\$/.test(t)) { vacia(); items.push(parrafoMixto(t.slice(2).trim())); continue; }          // «#: texto $ecuación$ texto»: las ecuaciones entre $…$ van dibujadas DENTRO de la frase
       if (t.startsWith('#:')) { vacia(); const tx = t.slice(2).trim(), ph = prosaHtml(tx); items.push(ph ? { t: 'texto', text: tx, html: ph } : { t: 'texto', text: tx }); continue; }
+      if (/^#[<>=]/.test(t)) {          // «#> texto» derecha · «#< texto» izquierda · «#= texto» centro: el MISMO párrafo «#:» con otra alineación (LispConverter.TextDirective); antes salía como bloque crudo
+        vacia(); primera = false; const tx = t.slice(2).trim(), al = t[1] === '>' ? 'right' : t[1] === '=' ? 'center' : 'left';
+        if (/\$[^$]+\$/.test(tx)) { items.push(parrafoMixto(tx)); continue; }
+        const ph = prosaHtml(tx) || tx.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        items.push({ t: 'texto', text: tx, html: al === 'left' ? ph : '<div style="text-align:' + al + '">' + ph + '</div>', fuente: t }); continue;
+      }
       if (t.startsWith('##')) { vacia(); const nv = t.match(/^#+/)[0].length; const tt = t.replace(/^#+/, '').trim(), it = { t: 'texto', text: tt, titulo: true, nivel: Math.min(nv, 3) }; if (/[\^_]\{/.test(tt)) { const ph = prosaHtml(tt); if (ph) it.html = ph; } items.push(it); continue; }          // «## A·A^{-1} = I»: el exponente también en el título
       if (t.startsWith('# ') && primera) { vacia(); items.push({ t: 'texto', text: t.slice(1).trim(), titulo: true, nivel: 1 }); primera = false; continue; }
       if (t.startsWith('# ') || t === '#') continue;          // comentario de la hoja: no se dibuja
@@ -264,7 +270,8 @@
       if (x.t === 'texto' || x.t === 'parrafo') {
         const t = unaLinea(x.t === 'texto' ? (x.fuente || (x.html && !x.titulo ? dehtml(x.html) : x.text)) : prm(x.seg || [])); if (!t) return;
         if (x.mismaLinea && x.t === 'texto' && !x.titulo && ultEq >= 0 && ultEq === o.length - 1 && !o[ultEq].includes('\n')) { if (!o[ultEq].endsWith("'" + t)) o[ultEq] += " '" + t; return; }          // «f = ... 'nota»: la nota va al final de la linea de la formula
-        if (x.titulo) o.push('#'.repeat(Math.min(3, x.nivel || 1)) + ' ' + t); else o.push('#: ' + t);
+        if (x.titulo) o.push('#'.repeat(Math.min(3, x.nivel || 1)) + ' ' + t); else if (/^#[<>=]/.test(t)) o.push(t);          // «#> …» sin tocar: vuelve igual
+        else { const al = x.t === 'texto' && /^\s*<div style="text-align:\s*(right|center)/i.exec(x.html || ''); o.push((al ? (al[1].toLowerCase() === 'right' ? '#> ' : '#= ') : '#: ') + t); }
       } else if (x.t === 'eq') {
         let ls = String(x.codigo || '').replace(/\r/g, '').split('\n'); if (!ls.length || !ls.join('').trim()) return;
         if (ultNom && String(x.codigo || '').trim() === ultNom && !x.mismaLinea) return;          // el eco «x» de «x = expr» lo pone la importacion

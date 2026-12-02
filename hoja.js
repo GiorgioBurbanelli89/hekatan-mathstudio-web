@@ -117,7 +117,7 @@
   // bloque CAD: código AutoLISP del motor (linea, rect, circulo…) arriba, el dibujo (SVG) abajo; se baja como .lsp (AutoCAD) o DXF
   function agregaRaw(texto, oculto, mismo) {          // bloque de Hekatan LISP guardado TAL CUAL (directivas que los nodos no dibujan): se edita como texto
     const c = contenedor(!!mismo), d = document.createElement('div'); d.className = 'raw' + (oculto ? ' oculto' : '');
-    d.innerHTML = '<div class="raw-bar"><b>Bloque Hekatan LISP</b><span>se dibuja con el motor de Hekatan LISP (WPF o Hekatan LISP web); aquí se conserva y se guarda igual</span></div>';
+    d.innerHTML = '<div class="raw-bar"><b>Código de Hekatan LISP</b><span>Math Studio todavía no dibuja esta parte; se guarda tal cual. Para verla: «λ Abrir en Hekatan LISP» (arriba)</span></div>';
     const ta = document.createElement('textarea'); ta.spellcheck = false; ta.value = texto; ta.rows = Math.min(14, Math.max(2, texto.split('\n').length)); d.appendChild(ta); c.appendChild(d);
     const r = { t: 'raw', el: d, ta, oculto: !!oculto }; reg.push(r);
     if (HK.graf3 && HK.graf3.es(texto)) {          // #contourf/#map, #surf, #tabla, #modelo3d: se dibujan AQUÍ con los valores de la hoja (graficos3.js, mismos scripts que Hekatan LISP)

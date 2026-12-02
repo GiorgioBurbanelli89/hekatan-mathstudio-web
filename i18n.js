@@ -24,7 +24,7 @@
     [/^Guardado: /, 'Saved: '], [/^Región: /, 'Region: '], [/^Zoom /, 'Zoom '], [/ \(la página debe servirse por http\)$/, ' (the page must be served over http)'],
     [/^⚠ cálculo pesado: pasa de /, '⚠ heavy computation: more than '], [/ millón\(es\) de pasos/, ' million steps'], [/Puede tardar y congelar la pestaña unos segundos\./, 'It may take a while and freeze the tab for a few seconds.'],
     [/^\(ninguno todavía\)$/, '(none yet)'], [/^Hekatan LISP \(\.lisp\) · no se pudo leer la lista$/, 'Hekatan LISP (.lisp) · could not read the list'], [/^Hekatan LISP \(\.lisp\) · cargando…$/, 'Hekatan LISP (.lisp) · loading…'],
-    [/^Bloque Hekatan LISP$/, 'Hekatan LISP block'], [/se dibuja con el motor de Hekatan LISP \(WPF o Hekatan LISP web\); aquí se conserva y se guarda igual/, 'drawn with the Hekatan LISP engine (desktop or Hekatan LISP web); here it is kept and saved as is'],
+    [/^Código de Hekatan LISP$/, 'Hekatan LISP code'], [/^Math Studio todavía no dibuja esta parte; se guarda tal cual\. Para verla: «λ Abrir en Hekatan LISP» \(arriba\)$/, 'Math Studio does not draw this part yet; it is saved as is. To see it: “λ Open in Hekatan LISP” (top)'],
   ];
   // frases que pone el MOTOR en los resultados: siguen el idioma de la HOJA
   const RES = [

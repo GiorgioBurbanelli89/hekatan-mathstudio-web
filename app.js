@@ -890,7 +890,7 @@
   const SES = 'hk-ms-sesion';
   // Versión del formato guardado: 2 = el importador de .lisp ya lee «[1 x y]» y «#| …» (1-dic-2026). Una hoja guardada antes (sesión o «recientes»)
   // trae esas líneas como «Bloque Hekatan LISP» crudo: al abrirla se re-importan los bloques que el importador de hoy sí entiende.
-  const FMT = 2;
+  const FMT = 3;          // 3 = también «#> #< #=» (párrafos alineados, 2-dic-2026)
   const DIBUJO = /^\s*#(dibujo|dibujar|surf|map|contourf|tabla|modelo3d|fplot|anim|slider|autolisp|beam|frame)\b/;
   function migra(t) {
     let d; try { d = JSON.parse(t); } catch (e) { return t; } if (!d || !Array.isArray(d.items) || !HK.hlisp) return t;
