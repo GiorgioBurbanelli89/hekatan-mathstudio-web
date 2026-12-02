@@ -967,9 +967,12 @@
       if (HK.app) { if (lisp) { HK.app.setTxt(Math.round(d.txt || 15)); HK.app.setEq(Math.round(d.eq || 15)); } else if (HK.app.estiloLisp) { HK.app.setTxt(13); HK.app.setEq(14); } HK.app.estiloLisp = lisp; } }
     if (!anexa || vacia) { const gp = typeof d.gap === 'number' ? d.gap : 6; document.documentElement.style.setProperty('--gapfila', Math.max(0, gp + 8) + 'px'); document.documentElement.style.setProperty('--margfila', Math.min(2, 2 + (gp - 6) * 0.9) + 'px'); }          // interlineado de la hoja (campo «gap» del .hmath, como el WPF): 6 → 14 px (como antes), -4 → 4 px
     const dxs = [];
+    const ultimoCom = (cod) => { let u = null; for (const l of String(cod || '').split('\n')) { const m = /\s%\s(.*)$/.exec(l.replace(/\r/g, '')); if (m) u = m[1].trim(); } return u; };
+    // hojas guardadas antes del 2-dic-2026: cada vez que la página recuperaba la hoja, la nota de una fórmula («Logan 3.2.1») se añadía otra vez → se quitan las copias
+    { const L = [], src = d.items || []; let com = null; for (const x of src) { if (x && x.t === 'texto' && x.mismaLinea && !x.titulo && com !== null && String(x.text || '').trim() === com) continue; L.push(x); com = x && x.t === 'eq' ? ultimoCom(x.codigo) : null; } if (L.length !== src.length) d.items = L; }
     for (let it of d.items || []) {
       if (it.dx || it.dy) dxs.push([reg.length, it.dx || 0, it.dy || 0]);
-      if (it.t === 'texto') { const r = agregaTxt(it.text, it.titulo, it.nivel, it.mismaLinea); if (it.debajo) { r.debajo = true; r.el.parentElement.classList.add('debajo'); }          // «debajo»: va bajo el dibujo «lado = derecha» que tiene al lado (no al lado de él)
+      if (it.t === 'texto') { const r = agregaTxt(it.text, it.titulo, it.nivel, it.mismaLinea); if (it.nota) r.el.classList.add('nota'); if (it.debajo) { r.debajo = true; r.el.parentElement.classList.add('debajo'); }          // «debajo»: va bajo el dibujo «lado = derecha» que tiene al lado (no al lado de él)
         if (it.html) { limpioHtml(r.el, it.html); r.fuente = it.fuente || it.text; r.htmlIni = r.el.innerHTML; } }          // r.fuente: el «#:» original (A_n, ^{-1}, det(A)…): si el texto no se toca, se exporta tal cual
       else if (it.t === 'parrafo') {          // párrafo del WPF: [{s:texto,b,i,u}, {eq:código,m:0|1|2}, {img:data:…}]
         const r = agregaTxt('', !!it.titulo, it.nivel, it.mismaLinea);
@@ -1007,7 +1010,7 @@
           if (uS) r.uSal = uS;
           r.original = it; r.sil = sil; r.auto = true; if (esProg) { r.prog = it; r.ed.sangria = (l.match(/^\s*/)[0].length) * 2; r.el.style.marginLeft = r.ed.sangria * 5 + 'px'; }
         });
-        if (comentario) { const tc = agregaTxt(comentario, false, 1, true); tc.el.contentEditable = 'true'; tc.el.classList.add('nota'); }          // nota de Hekatan LISP («x = 8 'centro…»): pegada a su ecuación, como el WPF
+        if (comentario) { const tc = agregaTxt(comentario, false, 1, true); tc.el.contentEditable = 'true'; tc.el.classList.add('nota'); tc.notaDe = it; }          // nota de Hekatan LISP («x = 8 'centro…»): pegada a su ecuación, como el WPF
       }
     }
     for (const [i, x, y] of dxs) { const r = reg[i]; if (!r || !r.el) continue; const u = r.el.parentElement && r.el.parentElement.classList.contains('grupo') ? r.el.parentElement : r.el; if (x) { if (u.classList.contains('txt') || u.classList.contains('slider')) u.style.marginLeft = x + 'px'; else u.style.left = x + 'px'; } if (y) u.style.marginTop = y + 'px'; }
@@ -1054,8 +1057,10 @@
   function guarda(filtro) {          // filtro: solo esas regiones (copiar lo seleccionado)
     const items = [], origYa = new Set(), origTocado = new Set(reg.filter((x) => x.editado && x.original).map((x) => x.original));          // un grupo con UNA línea editada ya no se copia del original
     const emp = (r, o) => { const u = r.el && r.el.parentElement, g = u && u.classList && u.classList.contains('grupo') ? u : r.el, l = g && g.style ? parseFloat((g.classList.contains('txt') || g.classList.contains('slider')) ? g.style.marginLeft : g.style.left) : 0; if (l) o.dx = Math.round(l); const t = g && g.style ? parseFloat(g.style.marginTop) : 0; if (t) o.dy = Math.round(t); items.push(o); };          // posición horizontal libre (desplazar)
+    const vaOriginal = (o) => reg.some((x) => x.original === o && !x.editado && (!filtro || filtro(x))) && !origTocado.has(o);          // ¿la fórmula de esta nota se guarda tal cual (con su «% comentario»)?
     for (const r of reg) {
       if (filtro && !filtro(r)) continue;
+      if (r.t === 'txt' && r.notaDe && vaOriginal(r.notaDe)) continue;          // la nota ya va dentro del código de su fórmula: guardarla además como texto la duplicaba al recuperar la hoja
       if (r.t === 'txt' && r.el.querySelector('.ifx')) {          // párrafo con fórmulas dentro: segmentos como el WPF
         const seg = []; (function rec(n) {
           for (const c of n.childNodes) {
@@ -1066,12 +1071,17 @@
           }
         })(r.el); const o = { t: 'parrafo', seg }; if (r.titulo) { o.titulo = true; o.nivel = r.nivel; } if (mismaLineaDe(r)) o.mismaLinea = true; emp(r, o);
       }
-      else if (r.t === 'txt') { const o = { t: 'texto', text: r.el.textContent }; if (r.titulo) { o.titulo = true; o.nivel = r.nivel; } if (r.debajo) o.debajo = true; if (mismaLineaDe(r)) o.mismaLinea = true; if (r.el.querySelector('*') || r.el.getAttribute('style')) o.html = r.el.innerHTML; if (r.fuente && r.el.innerHTML === r.htmlIni) o.fuente = r.fuente; emp(r, o); }
+      else if (r.t === 'txt') { const o = { t: 'texto', text: r.el.textContent }; if (r.titulo) { o.titulo = true; o.nivel = r.nivel; } if (r.debajo) o.debajo = true; if (r.el.classList.contains('nota')) o.nota = true; if (mismaLineaDe(r)) o.mismaLinea = true; if (r.el.querySelector('*') || r.el.getAttribute('style')) o.html = r.el.innerHTML; if (r.fuente && r.el.innerHTML === r.htmlIni) o.fuente = r.fuente; emp(r, o); }
       else if (r.t === 'slider') emp(r, { t: 'slider', nombre: r.nombre, min: r.min, max: r.max, valor: r.valor, inc: r.inc, ...(r.anim ? { anim: true } : {}), ...(r.local ? { local: true } : {}), ...(r.paso ? { paso: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
       else if (r.t === 'cad') emp(r, { t: 'cad', codigo: r.ta.value, ...(r.titulo ? { titulo: r.titulo } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
       else if (r.t === 'raw') emp(r, { t: 'raw', text: r.ta.value, ...(r.oculto ? { oculto: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
       else if (r.enTexto) continue;          // ya va dentro de su párrafo
-      else if (!r.editado && r.original && r.original.t === 'eq' && !origTocado.has(r.original)) { if (!origYa.has(r.original)) { origYa.add(r.original); const o = Object.assign({}, r.original); delete o.mismaLinea; delete o.dx; delete o.dy; if (mismaLineaDe(r)) o.mismaLinea = true; emp(r, o); } }
+      else if (!r.editado && r.original && r.original.t === 'eq' && !origTocado.has(r.original)) { if (!origYa.has(r.original)) { origYa.add(r.original); const o = Object.assign({}, r.original); delete o.mismaLinea; delete o.dx; delete o.dy;
+        if (/\s%\s/.test(String(o.codigo || '')) && !o.oculto && !r.prog) {          // la nota se editó o se borró: el «% comentario» del código la sigue
+          const nt = reg.find((x) => x.notaDe === r.original), tx = nt ? nt.el.textContent.replace(/\s+/g, ' ').trim() : '', ls = String(o.codigo).split('\n'); let k = -1; ls.forEach((l, i) => { if (/\s%\s/.test(l)) k = i; });
+          const m = /^(.*?)\s%\s(.*)$/.exec(ls[k].replace(/\r/g, '')); if (m && m[2].replace(/\s+/g, ' ').trim() !== tx) { ls[k] = tx ? m[1] + ' % ' + tx : m[1]; o.codigo = ls.join('\n'); delete o.orig; }
+        }
+        if (mismaLineaDe(r)) o.mismaLinea = true; emp(r, o); } }
       else emp(r, { t: 'eq', codigo: codigoWpf(r.editado || !r.codigo ? r.ed.texto() : r.codigo), modo: r.modo, ...(r.uSal ? { unidades: { 0: r.uSal } } : {}), ...(r.oculto ? { oculto: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
     }
     const lisp = document.body.classList.contains('lisp');          // el estilo de Hekatan LISP viaja con la hoja (como el WPF)
