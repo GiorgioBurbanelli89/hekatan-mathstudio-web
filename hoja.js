@@ -438,7 +438,8 @@
       }
       return { kind: 'mat', mat: v };
     }
-    const texto = HK.fmt(v), q = HK.U && HK.U.esQ(v), i = q ? texto.indexOf(' ') : -1;
+    let texto = HK.fmt(v); const q = HK.U && HK.U.esQ(v), i = q ? texto.indexOf(' ') : -1;
+    if (HK.tema === 'mathcad') texto = texto.replace(/(^|[^A-Za-z])tonfus(?![A-Za-z])/g, '$1tonf');          // Mathcad llama «tonf» a la tonelada corta (2000 lbf) = tonfus
     return { kind: 'val', texto, cu: i };          // cu: dónde empieza la unidad (se dibuja en teal)
   }
   // Filas tecleadas (no abiertas de un .hmath): de un for/while/if hasta su «end» forman un programa; la sangría sigue la profundidad
@@ -511,7 +512,7 @@
     agrupaProgramas();          // for / while / if … end tecleados fila por fila en nodos
     function paso(r) {          // el cálculo de UNA fila (sale aparte para que tic … toc pueda repetir el tramo)
       const txt = r.ed.texto();
-      const valorRes = (v) => valorRes0(r.uSal && v !== null && typeof v === 'object' ? HK.convierte(v, HK.evalua(HK.parse(r.uSal), env)) : v);          // «unidad» de la fila: el resultado se muestra en esa unidad (como el unitOverride de Mathcad)
+      const valorRes = (v) => valorRes0(r.uSal && v !== null && typeof v === 'object' ? HK.convierte(v, r.uSal) : v);          // «unidad» de la fila: el resultado se muestra en esa unidad (como el unitOverride de Mathcad)
       let s; try { s = HK.sentencia(txt); } catch (e) { s = { k: 'vacia' }; }
       try {
         if (s.k === 'simb') r.ed.resultado = { sim: '→', fila: HK.aFilas(sim(s.e)) };          // expr →  : evaluación simbólica
@@ -931,7 +932,8 @@
     if (Array.isArray(d.items) && d.items.length > 3000) throw new Error('hoja demasiado grande (maximo 3000 regiones)');
     if ((d.items || []).some((q) => q && q.t === 'eq' && typeof q.codigo === 'string' && q.codigo.length > 100000)) throw new Error('una ecuacion es demasiado larga (maximo 100000 caracteres)');
     const vacia = reg.every((r) => r.bienvenida || (r.t === 'eq' && !r.enTexto && !r.ed.texto().trim())); if (!anexa || vacia) limpia();
-    if (!anexa || vacia) numHoja = !!d.numerico;          // hoja numérica (#numerico de Hekatan LISP): viaja al guardar, copiar y exportar
+    if (!anexa || vacia) numHoja = !!d.numerico;
+    if (!anexa || vacia) { if (HK.ponTema) HK.ponTema(d.tema); if (HK.app && HK.app.ponDisposicion) HK.app.ponDisposicion(d); }          // tema «mathcad» (hoja de un .mcdx), papel, encabezado propio y numeración: viajan con la hoja          // hoja numérica (#numerico de Hekatan LISP): viaja al guardar, copiar y exportar
     if (!anexa || vacia) { const lisp = d.estilo === 'lisp'; document.body.classList.toggle('lisp', lisp); document.body.classList.remove('sinpag');          // hoja de Hekatan LISP: compacta (estilo «lisp») pero CON páginas: se ven el límite de hoja y los saltos de página (Jorge, 19-nov-2026); «Hoja con páginas» la vuelve continua
       if (HK.app) { if (lisp) { HK.app.setTxt(Math.round(d.txt || 15)); HK.app.setEq(Math.round(d.eq || 15)); } else if (HK.app.estiloLisp) { HK.app.setTxt(13); HK.app.setEq(14); } HK.app.estiloLisp = lisp; } }
     if (!anexa || vacia) { const gp = typeof d.gap === 'number' ? d.gap : 6; document.documentElement.style.setProperty('--gapfila', Math.max(0, gp + 8) + 'px'); document.documentElement.style.setProperty('--margfila', Math.min(2, 2 + (gp - 6) * 0.9) + 'px'); }          // interlineado de la hoja (campo «gap» del .hmath, como el WPF): 6 → 14 px (como antes), -4 → 4 px
@@ -969,8 +971,9 @@
         let comentario = null;
         todas.forEach((l, i) => {
           const mc = /\s%\s(.*)$/.exec(l); if (mc) { l = l.slice(0, mc.index); if (!esProg && !it.oculto) comentario = mc[1]; }          // «expr % comentario»: el comentario va en gris, en la misma línea
-          let uS = todas.length === 1 && typeof it.unidad === 'string' && /^'[A-Za-zµμΩ°%Å'^*\/()0-9.\s-]+$/.test(it.unidad.trim()) ? it.unidad.trim() : null;          // «unidad»: unidad de salida de la fila
-          { const mu = /^(.*=)\s*('[A-Za-zµμΩ°%Å][A-Za-zµμΩ°%Å'^*\/()0-9.\s-]*)$/.exec(l); if (!uS && mu && /[^=<>!]=[^=]/.test(mu[1].slice(0, -1)) && !/\s%\s/.test(l)) { l = mu[1]; uS = mu[2].trim(); } }          // «x = expr = 'cm^2» tecleado
+          const uRaw = it.unidades && typeof it.unidades === 'object' ? it.unidades[i] : (todas.length === 1 ? it.unidad : null);          // «unidades»: {"0":"cm"} por línea, el formato del WPF (UnidadRes: clic sobre el resultado y teclear la unidad, como Mathcad)
+          let uS = typeof uRaw === 'string' && /^'?[A-Za-zµμΩ°%Å][A-Za-zµμΩ°%Å'^*\/·()0-9.\s-]*$/.test(uRaw.trim()) ? uRaw.trim().replace(/'/g, '') : null;
+          { const mu = /^(.*=)\s*('[A-Za-zµμΩ°%Å][A-Za-zµμΩ°%Å'^*\/()0-9.\s-]*)$/.exec(l); if (!uS && mu && /[^=<>!]=[^=]/.test(mu[1].slice(0, -1)) && !/\s%\s/.test(l)) { l = mu[1]; uS = mu[2].trim().replace(/'/g, ''); } }          // «x = expr = 'cm^2» tecleado
           const sil = /;\s*$/.test(l), r = agregaEq(l.trim().replace(/;\s*$/, ''), { modo: it.modo, grupo, oculto: it.oculto });
           if (uS) r.uSal = uS;
           r.original = it; r.sil = sil; r.auto = true; if (esProg) { r.prog = it; r.ed.sangria = (l.match(/^\s*/)[0].length) * 2; r.el.style.marginLeft = r.ed.sangria * 5 + 'px'; }
@@ -1040,10 +1043,10 @@
       else if (r.t === 'raw') emp(r, { t: 'raw', text: r.ta.value, ...(r.oculto ? { oculto: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
       else if (r.enTexto) continue;          // ya va dentro de su párrafo
       else if (!r.editado && r.original && r.original.t === 'eq' && !origTocado.has(r.original)) { if (!origYa.has(r.original)) { origYa.add(r.original); const o = Object.assign({}, r.original); delete o.mismaLinea; delete o.dx; delete o.dy; if (mismaLineaDe(r)) o.mismaLinea = true; emp(r, o); } }
-      else emp(r, { t: 'eq', codigo: codigoWpf(r.editado || !r.codigo ? r.ed.texto() : r.codigo), modo: r.modo, ...(r.uSal ? { unidad: r.uSal } : {}), ...(r.oculto ? { oculto: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
+      else emp(r, { t: 'eq', codigo: codigoWpf(r.editado || !r.codigo ? r.ed.texto() : r.codigo), modo: r.modo, ...(r.uSal ? { unidades: { 0: r.uSal } } : {}), ...(r.oculto ? { oculto: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
     }
     const lisp = document.body.classList.contains('lisp');          // el estilo de Hekatan LISP viaja con la hoja (como el WPF)
-    return JSON.stringify({ formato: 'hmath 1', eq: lisp && HK.app && HK.app.getEq ? HK.app.getEq() : 14, txt: lisp && HK.app && HK.app.getTxt ? HK.app.getTxt() : 16, gap: 6, fmt: 0, ...(lisp ? { estilo: 'lisp' } : {}), ...(numHoja ? { numerico: true } : {}), items }, null, 1);
+    return JSON.stringify({ formato: 'hmath 1', eq: lisp && HK.app && HK.app.getEq ? HK.app.getEq() : 14, txt: lisp && HK.app && HK.app.getTxt ? HK.app.getTxt() : 16, gap: 6, fmt: 0, ...(lisp ? { estilo: 'lisp' } : {}), ...(numHoja ? { numerico: true } : {}), ...(HK.tema ? { tema: HK.tema } : {}), ...(HK.app && HK.app.disposicion ? HK.app.disposicion() : {}), items }, null, 1);
   }
   // ---------------------------------------------------------------- acciones que usa la cinta (app.js)
   function nuevaEq(codigo, mismo, modo) { const r = agregaEq(codigo || '', { mismaLinea: !!mismo, modo: modo || 0 }); activo = r.ed; r.ed.cargar(codigo ? HK.codigoAFilas(codigo) : []); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); resolver(); r.el.scrollIntoView({ block: 'nearest' }); return r; }
@@ -1074,3 +1077,10 @@
   HK.hoja = { nuevaTabla, nuevoCodigo, fracVar, modoManual: (f) => { calcManual = !!f; if (!f) resolver(true); }, siguienteEq, nuevoCad, cadAgrega, cadExporta, abre, guarda, resolver, agregaEq, agregaTxt, agregaSlider, reg, limpia, activar: (r) => { activo = r.ed; redibuja(); }, nuevaEq, eqEnTexto, setModo, bloque, insertaMat, nuevoTxt, nuevoSlider, escribe, tam, descarga, hayActivo: () => !!activo, desactiva: () => { activo = null; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); redibuja(); }, quitaRegs: (u) => { for (let i = reg.length - 1; i >= 0; i--) if (u.contains(reg[i].el)) { if (reg[i].ed && reg[i].ed === activo) activo = null; reg.splice(i, 1); } }, activa: () => activo, alternaCodigo, ocultaBloque, redibuja: () => { redibuja(); } };
   if (!/[?&]vacia/.test(location.search)) { agregaTxt('Hekatan Math Studio', true, 1); agregaTxt('Pulsa «Ecuación» en la cinta, o haz clic en la hoja, y teclea: «/» fracción, «^» exponente, «_» subíndice, «\\» raíz, «(» paréntesis; Espacio sale del hueco. El resultado solo aparece cuando terminas con «=».', false); resolver(); nuevaEq(''); reg.forEach((r) => { r.bienvenida = true; }); }          // bienvenida: al pegar regiones se reemplaza (la hoja cuenta como vacía)
 })(window);
+
+// imprimir / PDF: las fórmulas se vuelven a dibujar a 4× (nítidas en papel) y luego a la resolución de pantalla
+(function () {
+  const redibuja = () => { const H = window.HK && window.HK.hoja; if (H && H.reg) H.reg.forEach((r) => { if (r.t === 'eq' && r.ed && r.ed.dibuja) r.ed.dibuja(); }); };
+  window.addEventListener('beforeprint', () => { window.HK._imprimiendo = true; redibuja(); });
+  window.addEventListener('afterprint', () => { window.HK._imprimiendo = false; redibuja(); });
+})();

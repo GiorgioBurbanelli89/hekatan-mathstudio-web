@@ -377,3 +377,5 @@ body.movil.cinta-abierta #cinta { position:fixed; left:0; right:0; z-index:64; m
 body.movil #estado { white-space:nowrap; overflow:hidden; }
 body.movil #estado #msg { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 body.movil #estado #motor { flex:none; max-width:42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-left:8px; }
+
+body.tema-mathcad { --papel:#FFFFFF; }          /* hoja de un .mcdx: papel blanco como Mathcad */

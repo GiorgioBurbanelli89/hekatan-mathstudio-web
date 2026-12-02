@@ -4,6 +4,11 @@
   const HK = G.HK = G.HK || {};
   const FUENTE = '"Cambria Math","STIX Two Math","Times New Roman",serif';
   const COL = { unidad: '#0B6E6A', define: '#2563eb', evalua: '#15803d', ecuacion: '#c2410c', tinta: '#1b1b1b', variable: '#1a4fa3', numero: '#12335f', cursor: '#d22e2e', hueco: '#9db2cf', igual: '#1d8a3a', aviso: '#8a8a8a', error: '#b3202a' };
+  const COL0 = Object.assign({}, COL);
+  // Tema de la hoja: «mathcad» (la que viene de un .mcdx) = variables y números en NEGRO, unidades en cursiva AZUL, signos negros, como Mathcad Prime; cualquier otra = colores de siempre
+  HK.ponTema = (t) => { HK.tema = t === 'mathcad' ? 'mathcad' : null; Object.assign(COL, COL0, HK.tema ? { unidad: '#00008B', define: '#000', evalua: '#000', ecuacion: '#000', tinta: '#000', variable: '#000', numero: '#000', igual: '#000' } : {}); if (G.document) G.document.body.classList.toggle('tema-mathcad', !!HK.tema); };
+  // Nitidez: el lienzo de cada fórmula se dibuja a (pantalla × zoom), mínimo 2 y máximo 3 (al imprimir, 4): se ve nítido al acercar, en pantallas HiDPI y en el PDF
+  const escLienzo = () => HK._imprimiendo ? 4 : Math.min(3, Math.max(2, (G.devicePixelRatio || 1) * (HK.app && HK.app.getZoom ? HK.app.getZoom() || 1 : 1)));
   HK.fuentes = HK.fuentes || { v: 'Georgia', n: 'Cambria' };          // como TextNode del WPF: variables y signos en Georgia, cifras en Cambria (pestaña «Formato matemático»)
   const famDe = (s) => /^[0-9.]/.test(s) ? '"' + HK.fuentes.n + '","Cambria Math","Times New Roman",serif' : '"' + HK.fuentes.v + '","Cambria Math","Times New Roman",serif';
   const FUENTE_SIGNO = 'Georgia,"Cambria Math","Times New Roman",serif';          // ∫ ∑ ∏: serif claro, como BigOpNode del WPF
@@ -14,7 +19,7 @@
   const OPS_ANCHOS = { '+': .241, '−': .241, '=': .14, '==': .14, '≔': .14, '⇒': .241, '→': .241, '⇔': .241, '≠': .241, '<': .241, '>': .241, '≤': .241, '≥': .241, '·': .1, ',': 0 };          // el WPF dibuja los signos como « + »: un espacio de Georgia (0.241 em) a cada lado; «·» sin espacios
 
   const GRIEGAS = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω' };
-  const glifo = (it) => it._vis || (it.s === '==' ? '⩵' : it.s === '≔' ? '=' : it.s);          // «≔» (definir, tecla «:») se dibuja «=» en azul, como el WPF (TextNode: "≔" → " = ")          // «==» se dibuja ⩵ (naranja); el «=» de una región simbólica se dibuja →
+  const glifo = (it) => it._vis || (it.s === '==' ? (HK.tema === 'mathcad' ? '=' : '⩵') : (it.s === '≔' || (it._tint === 'define' && it.s === '=')) && HK.tema === 'mathcad' ? '≔' : it.s === '≔' ? '=' : it.s);          // tema «mathcad» (hoja importada de un .mcdx): la definición se dibuja «≔» (:=) y la igualdad lógica «=» en negrita, como Mathcad          // «≔» (definir, tecla «:») se dibuja «=» en azul, como el WPF (TextNode: "≔" → " = ")          // «==» se dibuja ⩵ (naranja); el «=» de una región simbólica se dibuja →
   function hijosDe(it) {          // las filas (huecos) de un elemento, en el orden en que se recorren con →, Espacio y Tab
     switch (it.t) {
       case 'frac': return [it.n, it.d];
@@ -35,7 +40,7 @@
         let j = i, nom = '';
         while (j < fila.length && fila[j].t === 'c' && !fila[j].un && LETRA.test(fila[j].s)) { nom += fila[j].s; j++; }
         if (fila[j] && fila[j].t === 'sub') j++;
-        if (fila[j] && fila[j].t === 'paren' && HK.FN && (HK.FN[nom] || nom === 'sqrt')) for (let k = i; k < j; k++) fila[k]._fn = true;
+        if (fila[j] && fila[j].t === 'paren' && HK.FN && (HK.FN[nom] || nom === 'sqrt' || (HK.tema === 'mathcad' && nom === 'if'))) for (let k = i; k < j; k++) fila[k]._fn = true;
         i = j - 1;
       }
     }
@@ -47,7 +52,7 @@
   function medirItem(it, tam, fila) {
     switch (it.t) {
       case 'c': {
-        if (it.un) { const pu = tam * .2; return { w: ancho(it.s || "'", tam, false) + pu, a: tam * .72, d: tam * .22, pad: pu }; }          // unidad: un espacio delante (Nodes.cs:143,154) y el texto en teal
+        if (it.un) { const pu = tam * .2, mc0 = HK.tema === 'mathcad'; return { w: ancho(mc0 && it.s === 'tonfus' ? 'tonf' : (it.s || "'"), tam, mc0) + pu, a: tam * .72, d: tam * .22, pad: pu }; }          // unidad: un espacio delante (Nodes.cs:143,154) y el texto en teal
         const pad = it.u ? 0 : (OPS_ANCHOS[it.s] || 0) * tam;
         const cur = LETRA.test(it.s) && !it._fn;
         const w = ancho(glifo(it), tam, cur) + (it.s === ',' ? tam * .22 : it.s === '=' && it._ig ? 0 : 2 * pad);
@@ -224,7 +229,7 @@
     const b = it._b; ctx.textBaseline = 'alphabetic';
     switch (it.t) {
       case 'c': {
-        if (it.un) { ctx.font = tam + 'px ' + FUENTE; ctx.letterSpacing = '0px'; ctx.fillStyle = COL.unidad; ctx.fillText(it.s || "'", x + (b.pad || 0), y); break; }
+        if (it.un) { ctx.font = (HK.tema === 'mathcad' ? 'italic ' : '') + tam + 'px ' + FUENTE; ctx.letterSpacing = '0px'; ctx.fillStyle = COL.unidad; ctx.fillText(HK.tema === 'mathcad' && it.s === 'tonfus' ? 'tonf' : (it.s || "'"), x + (b.pad || 0), y); break; }          // Mathcad llama «tonf» a la tonelada corta (2000 lbf) = tonfus de Hekatan
         const cur = LETRA.test(it.s) && !it._fn;
         ctx.font = (cur ? 'italic ' : '') + tam + 'px ' + famDe(it.s); ctx.letterSpacing = esNum(it.s) ? espNum(tam) : '0px';
         ctx.fillStyle = cur ? COL.variable : /[0-9.]/.test(it.s) ? COL.numero : COL.tinta;
@@ -344,7 +349,7 @@
       if (this._exceso > 0) { const sc = Math.max(0.3, this._exceso); this._exceso = 0; this.dibujaCon(this.tam * sc, true); }
     }
     dibujaCon(tam, reducida) {
-      const cv = this.canvas, dpr = this.dpr;
+      const cv = this.canvas, dpr = this.dpr = escLienzo();
       const b = medirFila(this.fila, tam);
       let extra = 0, res = this.resultado; if (res && res.fila) { const rb0 = medirFila(res.fila, tam); b.a = Math.max(b.a, rb0.a); b.d = Math.max(b.d, rb0.d); }
       let mTxt = null, mColw = null, mFt = tam * .78, mFilas = 0, mAlt = 0;
@@ -398,7 +403,7 @@
       } else if (res && res.texto) {
         let x = x0 + b.w + tam * .35;
         ctx.textBaseline = 'alphabetic';
-        if (res.kind === 'val') { ctx.font = tam + 'px ' + FUENTE; const ult = this.fila[this.fila.length - 1]; if (!(ult && ult.t === 'c' && ult.s === '=')) { ctx.fillStyle = COL.igual; ctx.fillText('=', x, y); x += ancho('=', tam) + tam * .35; } else x -= tam * .1; ctx.fillStyle = COL.numero; if (res.cu > 0) { const n0 = res.texto.slice(0, res.cu); ctx.fillText(n0, x, y); ctx.fillStyle = COL.unidad; ctx.fillText(res.texto.slice(res.cu), x + ctx.measureText(n0).width, y); } else ctx.fillText(res.texto, x, y); }          // la unidad del resultado en teal
+        if (res.kind === 'val') { ctx.font = tam + 'px ' + FUENTE; const ult = this.fila[this.fila.length - 1]; if (!(ult && ult.t === 'c' && ult.s === '=')) { ctx.fillStyle = COL.igual; ctx.fillText('=', x, y); x += ancho('=', tam) + tam * .35; } else x -= tam * .1; ctx.fillStyle = COL.numero; if (res.cu > 0) { const n0 = res.texto.slice(0, res.cu); ctx.fillText(n0, x, y); const xu = x + ctx.measureText(n0).width; if (HK.tema === 'mathcad') ctx.font = 'italic ' + tam + 'px ' + FUENTE; ctx.fillStyle = COL.unidad; ctx.fillText(res.texto.slice(res.cu), xu, y); } else ctx.fillText(res.texto, x, y); }          // la unidad del resultado en teal
         else if (res.kind === 'flecha') { ctx.font = tam + 'px ' + FUENTE; ctx.fillStyle = COL.aviso; ctx.fillText('→ ' + res.texto, x, y); }
         else { ctx.font = (tam * .75) + 'px ' + FUENTE; ctx.fillStyle = res.kind === 'err' ? COL.error : COL.aviso; ctx.fillText(res.texto, x, y); }
       }

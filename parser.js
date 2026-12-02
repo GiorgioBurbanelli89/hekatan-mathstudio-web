@@ -8,6 +8,8 @@
       if (c === '"' || c === '“') { const j = s.indexOf(c === '"' ? '"' : '”', i + 1); if (j > i) { t.push({ k: 'str', s: s.slice(i + 1, j) }); i = j + 1; continue; } }          // cadena de texto: "Ok"
       let m = /^\d+(\.\d+)?([eE][+-]?\d+)?|^\.\d+/.exec(s.slice(i));
       if (m) { t.push({ k: 'num', s: m[0] }); i += m[0].length; continue; }
+      m = /^'([A-Za-zµμΩ°%Å][A-Za-z0-9µμΩ°%Å·/^-]*)'(?![A-Za-z0-9_'])/.exec(s.slice(i));          // unidad ENTRE apóstrofos, como el WPF ('kN', 'kN/m^2'): el .hmath del escritorio se lee igual
+      if (m) { t.push({ k: 'unit', s: m[1].replace('μ', 'µ') }); i += m[0].length; continue; }
       m = /^'([A-Za-zµμΩ°%Å]+)/.exec(s.slice(i));          // unidad: SIEMPRE con apóstrofo ('kN, 'm^2, 10'kN)
       if (m) { t.push({ k: 'unit', s: m[1].replace('μ', 'µ') }); i += m[0].length; continue; }
       m = /^[A-Za-zͰ-Ͽ℀-⅏][A-Za-zͰ-Ͽ0-9]*(_\{[^{}]+\}|_[A-Za-z0-9Ͱ-Ͽ]+(?:_[A-Za-z0-9Ͱ-Ͽ]+)*)?/.exec(s.slice(i));          // T_C_x: varios «_» (Hekatan LISP los usa en nombres)
@@ -203,10 +205,15 @@
     if (u.lines) { const r = HK.M.programa(u.lines, { v: v2, f: env.f, l: env.l }); if (!r) throw new Error(nom + ' no devuelve nada (falta return)'); return r.v; }
     return evalua(u.b, { v: v2, f: env.f, l: env.l });
   }
+  function unidadCompuesta(t) {          // 'kN/m^2' del WPF: producto de unidades simples con sus exponentes (el «/» vale para todo lo que sigue, como en Units.DeTexto del WPF)
+    let r = 1, sg = 1; const re = /([*·\/])?([^*·\/^]+)(\^(-?\d+(\.\d+)?))?/g; let m;
+    while ((m = re.exec(t)) !== null) { if (m[1] === '/') sg = -1; const e = (m[4] !== undefined ? parseFloat(m[4]) : 1) * sg; r = HK.U.mul(r, HK.U.pow(HK.U.de(m[2].trim()), e)); }
+    return r;
+  }
   function evalua(a, env) {
     switch (a.t) {
       case 'num': return a.v;
-      case 'unit': return HK.U.de(a.n);
+      case 'unit': return /[\/·^*]/.test(a.n) ? unidadCompuesta(a.n) : HK.U.de(a.n);          // 'kN/m^2' (una sola pieza, del WPF) o 'kN
       case 'str': return a.s;
       case 'paren': return evalua(a.a, env);
       case 'neg': return HK.M ? HK.M.neg(evalua(a.a, env)) : -evalua(a.a, env);
@@ -391,7 +398,7 @@
     let s = '';
     for (const it of r) {
       switch (it.t) {
-        case 'c': if (it.un) { s += "'" + it.s; break; } if (it.str) { s += '"' + it.s.replace(/^“|”$/g, '') + '"'; break; } s += it.s === '·' ? '*' : it.s === '−' ? '-' : it.s === '≔' ? '=' : it.s === '≤' ? '<=' : it.s === '≥' ? '>=' : it.s === '≠' ? '!=' : it.s === '′' ? "'" : it.s; break;
+        case 'c': if (it.un) { s += /[\/·^*]/.test(it.s) ? "'" + it.s + "'" : "'" + it.s; break; } if (it.str) { s += '"' + it.s.replace(/^“|”$/g, '') + '"'; break; } s += it.s === '·' ? '*' : it.s === '−' ? '-' : it.s === '≔' ? '=' : it.s === '≤' ? '<=' : it.s === '≥' ? '>=' : it.s === '≠' ? '!=' : it.s === '′' ? "'" : it.s; break;
         case 'bigop': {
           const cu = filasATexto(it.body);
           if (it.s === '∫') { const lo = filasATexto(it.lo), hi = filasATexto(it.hi), v = filasATexto(it.v) || 'x'; s += 'integral(' + cu + ',' + v + (lo || hi ? ',' + lo + ',' + hi : '') + ')'; }

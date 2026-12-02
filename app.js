@@ -401,6 +401,13 @@
     }
     return achico;
   }
+  let encabDoc = null, numPag = true;          // encabezado propio de la hoja (.hmath «encabezado»: {texto, x, y, negrita, fuente, tam}) y si se numeran las páginas («numeroPagina»: false = como Mathcad, sin «Página X de N»)
+  function ponDisposicion(d) {          // lo que trae la hoja al abrirse: papel, encabezado, numeración
+    encabDoc = d && d.encabezado && typeof d.encabezado === 'object' ? { texto: String(d.encabezado.texto || ''), x: +d.encabezado.x || 96, y: +d.encabezado.y || 30, negrita: !!d.encabezado.negrita, fuente: /^[\w ]{1,40}$/.test(d.encabezado.fuente || '') ? d.encabezado.fuente : 'Tahoma', tam: Math.min(40, Math.max(6, +d.encabezado.tam || 14.67)) } : null;
+    numPag = !(d && d.numeroPagina === false);
+    if (d && typeof d.papel === 'string' && PAPELES[d.papel] && d.papel !== papelNom) { papelNom = d.papel; aplicaPagina(); } else pagina();
+  }
+  const disposicion = () => ({ ...(encabDoc ? { encabezado: encabDoc } : {}), ...(numPag ? {} : { numeroPagina: false }), ...(papelNom !== 'Carta' ? { papel: papelNom } : {}) });
   function pagina() {
     if (enPag) return; enPag = true;
     try { empaqueta(); } finally { enPag = false; }
@@ -408,11 +415,12 @@
     const papel = $('papel'), hoja = $('hoja'); papel.querySelectorAll('.pg,.corte,.marco').forEach((x) => x.remove());
     const alto = hoja.offsetHeight + 192, n = Math.max(1, Math.ceil(alto / PGH)); papel.style.minHeight = (n * PGH) + 'px';
     { const c0 = getComputedStyle(papel), t = parseFloat(c0.paddingTop) || 96, b = parseFloat(c0.paddingBottom) || 96; let st = $('pag-print'); if (!st) { st = document.createElement('style'); st.id = 'pag-print'; document.head.appendChild(st); }          // IMPRIMIR / PDF: el navegador corta las páginas con los mismos márgenes y en los mismos sitios (.pag-ini, .pag-hueco) que la vista Página; los márgenes en el salto no se pierden
-      st.textContent = '@media print { @page { size: ' + PGW + 'px ' + PGH + 'px; margin: ' + t + 'px 0 ' + b + 'px 0; @top-right { content: "Página " counter(page) " de " counter(pages); font: 11px Segoe UI, sans-serif; color: #666; margin-right: ' + (parseFloat(c0.paddingRight) || 96) + 'px; }' + (encab ? ' @top-center { content: ' + JSON.stringify(encab) + '; font: 11px Segoe UI, sans-serif; color: #555; }' : '') + (pie ? ' @bottom-center { content: ' + JSON.stringify(pie) + '; font: 11px Segoe UI, sans-serif; color: #555; }' : '') + ' } }'; }
+      st.textContent = '@media print { @page { size: ' + PGW + 'px ' + PGH + 'px; margin: ' + t + 'px 0 ' + b + 'px 0; ' + (numPag ? '@top-right { content: "Página " counter(page) " de " counter(pages); font: 11px Segoe UI, sans-serif; color: #666; margin-right: ' + (parseFloat(c0.paddingRight) || 96) + 'px; }' : '') + (encabDoc ? ' @top-left { content: ' + JSON.stringify(encabDoc.texto || '') + '; font: ' + (encabDoc.negrita ? '700 ' : '') + (encabDoc.tam || 14.67) + 'px ' + (encabDoc.fuente || 'Tahoma') + ', sans-serif; color: #000; margin-left: ' + (encabDoc.x || 96) + 'px; vertical-align: top; padding-top: ' + Math.max(0, (encabDoc.y || 30) - 4) + 'px; }' : '') + (encab ? ' @top-center { content: ' + JSON.stringify(encab) + '; font: 11px Segoe UI, sans-serif; color: #555; }' : '') + (pie ? ' @bottom-center { content: ' + JSON.stringify(pie) + '; font: 11px Segoe UI, sans-serif; color: #555; }' : '') + ' } }'; }
     const cs = getComputedStyle(papel), mt = parseFloat(cs.paddingTop) || 96, mb = parseFloat(cs.paddingBottom) || 96, ml = parseFloat(cs.paddingLeft) || 96, mr = parseFloat(cs.paddingRight) || 96;
     for (let k = 0; k < n; k++) {
       const m = document.createElement('div'); m.className = 'marco'; m.style.cssText = 'left:' + ml + 'px;top:' + (k * PGH + mt) + 'px;width:' + (papel.clientWidth - ml - mr) + 'px;height:' + (PGH - mt - mb) + 'px'; papel.appendChild(m);
-      const p = document.createElement('div'); p.className = 'pg'; p.style.top = (k * PGH + 49) + 'px'; p.textContent = 'Página ' + (k + 1) + ' de ' + n; papel.appendChild(p);
+      if (numPag) { const p = document.createElement('div'); p.className = 'pg'; p.style.top = (k * PGH + 49) + 'px'; p.textContent = 'Página ' + (k + 1) + ' de ' + n; papel.appendChild(p); }
+      if (encabDoc) { const e = document.createElement('div'); e.className = 'pg encab-doc'; e.style.cssText = 'top:' + (k * PGH + (encabDoc.y || 30)) + 'px;left:' + (encabDoc.x || 96) + 'px;right:auto;font:' + (encabDoc.negrita ? '700 ' : '') + (encabDoc.tam || 14.67) + 'px ' + (encabDoc.fuente || 'Tahoma') + ',sans-serif;color:#000'; e.textContent = encabDoc.texto || ''; papel.appendChild(e); }          // encabezado del documento (el de Mathcad: arriba a la izquierda, en negrita)
       if (encab) { const e = document.createElement('div'); e.className = 'pg encab'; e.style.top = (k * PGH + 40) + 'px'; e.textContent = encab; papel.appendChild(e); }
       if (pie) { const e = document.createElement('div'); e.className = 'pg pie'; e.style.top = ((k + 1) * PGH - 56) + 'px'; e.textContent = pie; papel.appendChild(e); }
       if (k) { const c = document.createElement('div'); c.className = 'corte'; c.style.top = (k * PGH) + 'px'; papel.appendChild(c); }
@@ -448,7 +456,7 @@
   function ponZoom(z, cx, cy) {
     const area = $('area'), z0 = zoom; z = Math.max(0.25, Math.min(4, z)); if (Math.abs(z - z0) < 1e-9) return;
     const r = area.getBoundingClientRect(); cx = cx === undefined ? r.width / 2 : cx - r.left; cy = cy === undefined ? r.height / 2 : cy - r.top;
-    const ax = area.scrollLeft + cx, ay = area.scrollTop + cy; zoom = z; $('papel').style.zoom = z;
+    const ax = area.scrollLeft + cx, ay = area.scrollTop + cy; zoom = z; $('papel').style.zoom = z; clearTimeout(ponZoom._t); ponZoom._t = setTimeout(() => { if (H() && H().reg) H().reg.forEach((r) => { if (r.t === 'eq' && r.ed && r.ed.dibuja) r.ed.dibuja(); }); }, 150);          // nítidas al nuevo zoom
     area.scrollLeft = ax * (z / z0) - cx; area.scrollTop = ay * (z / z0) - cy; estado('Zoom ' + Math.round(z * 100) + ' %'); const s = document.getElementById('sel-zoom'); if (s) s.value = String(Math.round(z * 100));
   }
   $('area').addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); ponZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY); }, { passive: false });
@@ -904,5 +912,5 @@
     setTimeout(() => { pagina(); $('area').scrollTop = s.y || 0; }, 80); return true;
   }
   setTimeout(() => { if (!restauraSesion()) abreDeHash(); }, 0); window.addEventListener('hashchange', abreDeHash);
-  HK.app = { irPagina, pagActual, nPags, setTxt, setEq, getTxt: () => txtPt, getEq: () => eqPt, ponZoom, getZoom: () => zoom, estado, pagina, setTxt, setEq, abreEjemplo, nuevo, pintaCinta };
+  HK.app = { irPagina, pagActual, nPags, setTxt, setEq, getTxt: () => txtPt, getEq: () => eqPt, ponZoom, getZoom: () => zoom, ponDisposicion, disposicion, estado, pagina, setTxt, setEq, abreEjemplo, nuevo, pintaCinta };
 })(window);
