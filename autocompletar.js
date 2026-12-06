@@ -64,11 +64,12 @@
     return exacta.concat(ini.sort((a, b) => (COMUNES.indexOf(a) < 0 ? 99 : COMUNES.indexOf(a)) - (COMUNES.indexOf(b) < 0 ? 99 : COMUNES.indexOf(b)) || a.length - b.length)).slice(0, 8).map((n) => ({ p: n, t: 'unidad', ic: 'u', d: 'unidad (' + pref + '…): se escribe con apóstrofo, p. ej. 10' + "'" + n }));
   }
   const CAT = { unidad: 'Unidad', estructura: 'Estructura', simbolo: 'Símbolo', funcion: 'Función', variable: 'Variable de la hoja', palabra: 'Palabra del programa' };
+  const tr = (s) => (HK.t ? HK.t(s) : s);          // descripciones en el idioma de la interfaz (i18n_en/ru.json)
   function oculta() { if (el) { el.remove(); el = null; } lista = []; aplicar = null; }
   function pinta() {
     if (!el) { el = document.createElement('div'); el.className = 'sug'; document.body.appendChild(el); }
     el.innerHTML = '<ul>' + lista.map((s, i) => '<li class="' + (i === sel ? 'sel' : '') + '" data-i="' + i + '"><span class="ic">' + s.ic + '</span><span class="p">' + s.p + (s.t === 'funcion' && !s.lisp ? '( )' : '') + '</span></li>').join('') + '</ul>' +
-      '<div class="det"><b>' + lista[sel].p + '</b> <i>' + CAT[lista[sel].t] + '</i><div>' + lista[sel].d + '</div><small>Tab inserta · Esc cierra</small></div>';
+      '<div class="det"><b>' + lista[sel].p + '</b> <i>' + tr(CAT[lista[sel].t]) + '</i><div>' + tr(lista[sel].d) + '</div><small>' + tr('Tab inserta · Esc cierra') + '</small></div>';
   }
   function muestra(l, x, y, fn) {
     lista = l; sel = 0; aplicar = fn; pinta();

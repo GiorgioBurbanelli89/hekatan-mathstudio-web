@@ -77,6 +77,7 @@
   ];
   const PATS = { en: PAT, ru: PAT_RU }, RESS = { en: RES, ru: RES_RU };
   let D = null;
+  HK.t = (s) => (UI === 'es' || !D || !s || !Object.prototype.hasOwnProperty.call(D, s)) ? s : D[s];          // traducción para otros módulos (autocompletar)
   const fuera = (el) => !!el && el.ownerDocument === document && !(el.closest && el.closest(CFG.hoja));          // lo de un iframe (el resultado de Hekatan LISP) es HOJA
   const editor = (el) => !!(el && el.closest && el.closest(CFG.editor));
   function traduce(t) {
@@ -87,7 +88,7 @@
   }
   function traduceRes(t) { if (!t) return null; let r = t, c = false; for (const [re, en] of (RESS[HO] || RES)) if (re.test(r)) { r = r.replace(re, en); c = true; } return c ? r : null; }
   function texto(n) {
-    const p = n.parentElement; if (!p || editor(p) || p.closest('#hk-idioma-menu, #hk-trad')) return;
+    const p = n.parentElement; if (!p || editor(p) || p.closest('#hk-idioma-menu, #hk-trad, .sug')) return;
     const r = (fuera(p) || p.classList.contains('pg')) ? (UI !== 'es' ? traduce(n.nodeValue) : null) : (HO !== 'es' ? traduceRes(n.nodeValue) : null);
     if (r !== null && r !== n.nodeValue) n.nodeValue = r;
   }
