@@ -216,26 +216,31 @@
       const d = await r.json(); const out = (d[0] || []).map((x) => x[0] || '').join('').split('\n');
       return out.length === lote.length ? out : null;
     };
-    let ocupado = false, otra = false, tmr = null, aviso = false;
+    let ocupado = false, otra = false, tmr = null;
+    const avisa = (txt, queda) => { let a = document.getElementById('hk-tr-aviso'); if (!a) { a = document.createElement('div'); a.id = 'hk-tr-aviso'; a.style.cssText = 'position:fixed;left:50%;top:90px;transform:translateX(-50%);z-index:9999;background:#fff6dc;border:1px solid #b08a2e;border-radius:10px;padding:6px 14px;font:14px Segoe UI,sans-serif;color:#5a4410;box-shadow:0 4px 14px #0003'; document.body.appendChild(a); }
+      a.textContent = txt; a.style.display = ''; clearTimeout(a._t); if (!queda) a._t = setTimeout(() => { a.style.display = 'none'; }, 5000); };
     const corre = async () => {
       if (!manual && !HK.ejActual) return;          // automático solo en hojas de ejemplo: una hoja propia sale de la PC únicamente si la persona lo pide
       if (ocupado) { otra = true; return; } ocupado = true;
       try {
         const nodos = [], w = document.createTreeWalker(hoja, NodeFilter.SHOW_TEXT); let n;
         while ((n = w.nextNode())) {
-          const p = n.parentElement; if (!p || !p.closest('.txt') || p.closest('textarea, .cad-vista')) continue;
-          if (document.activeElement && p.closest('.txt').contains(document.activeElement)) continue;          // lo que se está escribiendo no se toca
+          const p = n.parentElement; if (!p || !p.closest('.txt, .hk-dib-tit') || p.closest('textarea, .cad-vista')) continue;
+          if (document.activeElement && p.closest('.txt, .hk-dib-tit').contains(document.activeElement)) continue;          // lo que se está escribiendo no se toca
           const t = n.nodeValue; if (!/[\p{L}]{3}/u.test(t) || (dest === 'ru' && !manual && /[\u0400-\u04FF]/.test(t)) || n._hkTr === dest) { continue; }
           nodos.push(n);
         }
+        if (manual || nodos.length) avisa('⏳ ' + T('Traduciendo la hoja a ', 'Translating the sheet to ', 'Перевод листа на ') + (NOMBRES[dest] || dest) + '…', true);
         const falta = [...new Set(nodos.map((x) => x.nodeValue.trim().replace(/\s*\n\s*/g, ' ')).filter((t) => !(t in cache)))];
         for (let i = 0; i < falta.length;) {          // lotes de hasta ~3500 caracteres
           const lote = []; let c = 0; while (i < falta.length && (c + falta[i].length < 3500 || !lote.length)) { c += falta[i].length + 1; lote.push(falta[i++]); }
           try { const t = await pide(lote); if (t) lote.forEach((x, k) => { cache[x] = t[k]; }); } catch (e) { break; }          // sin internet: queda en español
         }
+        if (manual && falta.length === 0 && !nodos.length) avisa(T('No hay texto para traducir', 'No text to translate', 'Нет текста для перевода'));
         guarda(); let hecho = 0;
         for (const x of nodos) { const k = x.nodeValue.trim().replace(/\s*\n\s*/g, ' '), v = cache[k]; if (v) { const m = /^(\s*)[\s\S]*?(\s*)$/.exec(x.nodeValue); x.nodeValue = m[1] + v + m[2]; x._hkTr = dest; hecho++; } }
-        if (hecho && !aviso) { aviso = true; const a = document.createElement('div'); a.textContent = '🌐 ' + T('Hoja traducida automáticamente a ', 'Sheet machine-translated to ', 'Лист автоматически переведён на ') + (NOMBRES[dest] || dest); a.style.cssText = 'position:fixed;left:12px;bottom:34px;z-index:9999;background:#fff6dc;border:1px solid #b08a2e;border-radius:10px;padding:4px 10px;font:12px Segoe UI,sans-serif;color:#5a4410'; document.body.appendChild(a); setTimeout(() => a.remove(), 6000); }
+        if (hecho) avisa('🌐 ' + T('Hoja traducida automáticamente a ', 'Sheet machine-translated to ', 'Лист автоматически переведён на ') + (NOMBRES[dest] || dest) + ' (' + hecho + ')');
+        else if (nodos.length) avisa('⚠ ' + T('No se pudo traducir (¿sin internet?)', 'Could not translate (no internet?)', 'Не удалось перевести (нет интернета?)'));
       } finally { ocupado = false; if (otra) { otra = false; tmr = setTimeout(corre, 300); } }
     };
     if (manual) { corre(); return; }
