@@ -914,12 +914,13 @@
     if (!cambio) return t; d.items = out; return JSON.stringify(d);
   }
   HK.migraHoja = migra;
-  function guardaSesion() { try { sessionStorage.setItem(SES, JSON.stringify({ v: FMT, h: location.hash, t: H().guarda(), ea: HK.ejActual || null, ef: HK.ejArchivo || null, lf: HK.lispFuente || null, y: $('area').scrollTop, n: document.title })); } catch (e) { /* sin almacenamiento: no pasa nada */ } }
+  function guardaSesion() { try { sessionStorage.setItem(SES, JSON.stringify({ v: FMT, lg: HK.idioma || 'es', h: location.hash, t: H().guarda(), ea: HK.ejActual || null, ef: HK.ejArchivo || null, lf: HK.lispFuente || null, y: $('area').scrollTop, n: document.title })); } catch (e) { /* sin almacenamiento: no pasa nada */ } }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardaSesion(); });
   window.addEventListener('pagehide', guardaSesion);
   function restauraSesion() {
     let s = null; try { s = JSON.parse(sessionStorage.getItem(SES) || 'null'); } catch (e) { return false; }
-    if (!s || !s.t || s.h !== location.hash) return false;          // la clave es SOLO el #…: «?v=224» (anti-caché) no cuenta
+    if (!s || !s.t || s.h !== location.hash) return false;
+    if (s.ea && (s.lg || 'es') !== (HK.idioma || 'es')) return false;          // cambió el idioma: el ejemplo se vuelve a abrir en el idioma nuevo (antes quedaba la copia en ruso al volver a español)          // la clave es SOLO el #…: «?v=224» (anti-caché) no cuenta
     { const ej = /^#ej=(.+)$/.exec(location.hash || ''); if (ej) { let q = ej[1]; try { q = decodeURIComponent(q); } catch (e) { } if (String(s.ea || '') !== q && String(s.ef || '') !== q) return false; } }          // «#ej=N» y la sesión es de OTRA hoja → se abre la N limpia
     if ((s.v || 1) < FMT && s.ef && /\.(lisp|hlisp)$/i.test(s.ef)) { abreEjemplo(HK.dirHlisp() + s.ef); return true; }          // sesión de antes de un EJEMPLO: se abre de nuevo desde su .lisp (con el importador de hoy)
     const t = (s.v || 1) < FMT ? migra(s.t) : s.t;          // sesión de antes: bloques crudos que hoy se leen → se dibujan
