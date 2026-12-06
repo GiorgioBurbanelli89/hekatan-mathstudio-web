@@ -235,5 +235,6 @@
 "230 Analisis isogeometrico - por que no son elementos finitos clasicos, B-splines y NURBS deducidas, cascara de Kirchhoff-Love sin giros y Scordelis-Lo.lisp",
 "231 Elementos finitos clasicos y modernos - Lagrange y Hermite contra NURBS (isogeometrico), voladizo, vibracion, Scordelis-Lo, cilindro y hemisferio.lisp",
 "234 Шарнирно опёртая балка с равномерной нагрузкой - вывод M(x) и прогиба, наибольший момент и прогиб.lisp",
-"235 Prueba de contacto - dos bloques que se aprietan, resbalan y se despegan, y una varilla que resbala en el hormigon, a mano contra Hekatan CAE.lisp"
+"235 Prueba de contacto - dos bloques que se aprietan, resbalan y se despegan, y una varilla que resbala en el hormigon, a mano contra Hekatan CAE.lisp",
+"236 Funciones de forma simbolicas - se deducen una vez y despues solo se reemplazan numeros.lisp"
 ]
