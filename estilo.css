@@ -283,6 +283,7 @@ body.movil #nav { display:none; }
 
 .fila .eq.progl { border-left:2px solid #222; padding-left:6px; position:relative; }
 .fila .eq.progl::after { content:''; position:absolute; left:-2px; top:100%; width:2px; height:calc(var(--gapfila, 14px) + 4px); background:#222; }          /* cuerpo de un programa: barra vertical, como el WPF */
+.grupo > .eq.progl::after { display:none; }          /* dentro de un grupo (bloque vuelto de código) los renglones van pegados: la barra no se alarga hasta el «end» */
 /* #dibujo de Hekatan LISP (dibujo.js, puerto de LispDibujo.cs): mismos colores y clases que el HTML de Hekatan LISP (LispConverter ROOT_LIGHT) */
 .hk-dib { --bg:#FBF7EC; --fg:#171310; --mut:#544d3a; --nary:#7a1fa8; --dib-rojo:#c62828; --dib-azul:#1c5fbf; --dib-verde:#2b8a3e; --dib-nar:#d9480f; --dib-acero:#b3141c; margin:.6em 0 1em; break-inside:avoid; page-break-inside:avoid; }
 .hk-dib-tit { font-family:'Segoe UI',sans-serif; font-size:10pt; color:var(--fg); margin-bottom:.3em; }

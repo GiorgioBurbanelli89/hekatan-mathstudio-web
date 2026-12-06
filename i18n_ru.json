@@ -766,5 +766,8 @@
 "busca en lista de pares": "ищет в списке пар",
 "aplica una función a cada elemento": "применяет функцию к каждому элементу",
 "función de la hoja": "функция листа",
-"variable de la hoja": "переменная листа"
+"variable de la hoja": "переменная листа",
+"Región nueva escrita como script (for / while / if … end)": "Новая область в виде скрипта (for / while / if … end)",
+"El bucle donde está el cursor: verlo como código con sangría o como nodos editables (Ctrl+K)": "Цикл под курсором: показать как код с отступами или как редактируемые узлы (Ctrl+K)",
+"Pon el cursor en una línea del bucle": "Поставьте курсор на строку цикла"
 }

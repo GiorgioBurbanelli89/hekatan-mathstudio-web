@@ -150,6 +150,9 @@
       est.forEach(([ic, t, k, tip]) => c.appendChild(boton({ ic, t, tip, acc: () => H().escribe(k) })));
       [['Si', 'Condición', 'si', 'Bloque «si»: condición y lo que se calcula si se cumple'], ['Para', 'Repetir', 'para', 'Bucle «para»: variable, rango y cuerpo'], ['Mient.', 'Mientras', 'mientras', 'Bucle «mientras»: condición y cuerpo'],
         ['{ }', 'Programa', 'prog', 'Bloque de programa con varias líneas'], ['↵', 'Devolver', 'devolver', 'Devuelve un valor desde un programa']].forEach(([ic, t, k, tip]) => c.appendChild(boton({ ic, t, tip, acc: () => H().bloque(k) })));
+      // como el WPF: junto a los bucles, escribirlos como CÓDIGO (script) o pasar el bloque de nodos a código y volver (en el celular no hay Ctrl+K)
+      c.appendChild(boton({ ic: '＋', t: 'Código', tip: 'Región nueva escrita como script (for / while / if … end)', acc: () => H().nuevoCodigo() }));
+      c.appendChild(boton({ ic: '⇄', t: 'Código ⇄ Nodos', tip: 'El bucle donde está el cursor: verlo como código con sangría o como nodos editables (Ctrl+K)', acc: () => { if (!H().alternaCodigo()) estado('Pon el cursor en una línea del bucle'); } }));
       const g = document.createElement('div'); g.className = 'grupo-t'; g.innerHTML = '<span>Letras griegas y signos</span><div class="fil" style="display:flex;flex-wrap:wrap;width:520px;max-width:520px;gap:0"></div>'; const f = g.querySelector('.fil');
       'α β γ δ ε ζ η θ λ μ ν ξ π ρ σ τ φ χ ψ ω Δ Γ Θ Λ Σ Φ Ω ∞ ≤ ≥ ≠ ± · ° ′ ∇'.split(' ').forEach((s) => { const b = boton({ ic: s, t: ' ', tip: 'Insertar ' + s, acc: () => H().escribe(s) }); b.style.cssText = 'width:25px;height:26px;min-width:0;padding:0;margin:1px 0'; b.firstChild.style.fontSize = '15px'; f.appendChild(b); });
       c.appendChild(g); return;

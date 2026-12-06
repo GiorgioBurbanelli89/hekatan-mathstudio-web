@@ -161,7 +161,7 @@
       const o = HK.cad.ejecuta(ta.value); if (!o.error) r.ents = o.ents;
       let esc = ''; if (!o.error) { let x0 = Infinity, x1 = -Infinity; for (const e of r.ents) for (const g of e) if ((g.c === 10 || g.c === 11) && g.r && isFinite(+g.r[0])) { x0 = Math.min(x0, +g.r[0]); x1 = Math.max(x1, +g.r[0]); } if (x1 > x0) { const N = [10, 20, 25, 50, 75, 100, 150, 200, 250, 500, 1000].reduce((p, q) => Math.abs(q - (x1 - x0) * 1000 / (300 * 0.2646)) < Math.abs(p - (x1 - x0) * 1000 / (300 * 0.2646)) ? q : p); esc = ' · Esc. 1:' + N + ' · geometría en m'; } }
       msg.textContent = o.error ? '⚠ ' + o.error : r.ents.length + (r.ents.length === 1 ? ' entidad' : ' entidades') + esc; msg.classList.toggle('mal', !!o.error);
-      if (!o.error) vista.innerHTML = HK.cad.aSvg(r.ents, 440);
+      if (!o.error) vista.innerHTML = HK.cad.aSvg(r.ents, Math.max(220, Math.min(440, ((document.getElementById('hoja') || document.documentElement).clientWidth || 440) - 34)));          // celular: el dibujo a lo ancho de la hoja (a 440 salía cortado a la derecha)
       if (o.cargando) setTimeout(r.dibuja, 400);
     };
     // cotas editables como en Hekatan CAD: doble clic en el número = nueva medida; arrastrar las manijas azules = mover los puntos medidos o la línea de cota
@@ -215,6 +215,13 @@
 
   // ---------------------------------------------------------------- gráficas: fplot(f1, f2, …, [a,b])  (la expresión escrita directamente, como en Hekatan LISP)
   const PAL = ['#3a62d9', '#f2792f', '#2e9e4f', '#c13c6b', '#7b57c9', '#1b9aaa'];
+  /** curvas(xs, y1, y2, …, "nombre1", "nombre2", …, "título", "eje x", "eje y"): series ya calculadas en la hoja, como en el escritorio. Misma gráfica que fplot. */
+  function curvas(args, env) {
+    const txt = args.filter((a) => a.t === 'str').map((a) => a.s), num = args.filter((a) => a.t !== 'str'), vec = (a) => { const v = HK.evalua(a, env); return HK.M && HK.M.esM(v) ? Array.from(v.a, Number) : [Number(v)]; };
+    if (num.length < 2) throw new Error('curvas: faltan los valores de y');
+    const xs = vec(num[0]), ys = num.slice(1).map(vec); ys.forEach((y) => { if (y.length !== xs.length) throw new Error('curvas: x tiene ' + xs.length + ' valores e y tiene ' + y.length); });
+    return { xs, ys, nombres: ys.map((_, k) => txt[k] || (num[k + 1].t === 'id' ? num[k + 1].n : 'f' + (k + 1))), pts: [], series: [], eje: txt[ys.length + 1] || 'x' };
+  }
   function fplot(args, env) {
     let lo = -1, hi = 1; args = args.slice();
     const num = (a) => HK.evalua(a, env);
@@ -533,6 +540,7 @@
         }
         else if (s.k === 'conv') { marcaIgual(r.ed, 'evalua'); r.ed.resultado = valorRes(HK.convierte(HK.evalua(s.e, env), HK.evalua(s.u, env))); }          // F ='kN : cambia la unidad en que se muestra
         else if ((s.k === 'muestra' || s.k === 'expr') && s.e.t === 'call' && s.e.f === 'fplot') { r.graf = fplot(s.e.args, env); }
+        else if ((s.k === 'muestra' || s.k === 'expr') && s.e.t === 'call' && s.e.f === 'curvas') { r.graf = curvas(s.e.args, env); }
         else if ((s.k === 'muestra' || s.k === 'expr') && s.e.t === 'call' && HK.graf2 && HK.graf2.TIPOS[s.e.f]) { r.graf = HK.graf2.calcula(s.e.f, s.e.args, env); }          // friemann, fgauss, fgauss2d, fvolumen, fvoxeles
         else if ((s.k === 'muestra' || s.k === 'expr') && s.e.t === 'call' && (s.e.f === 'fmapa' || s.e.f === 'fsuperficie')) { r.graf = { tipo: s.e.f === 'fmapa' ? 'mapa' : 'sup', d: malla2(s.e.args, env) }; }
         else if ((s.k === 'muestra' || s.k === 'expr') && s.e.t === 'call' && s.e.f === 'mapa' && (s.e.args.length === 1 || s.e.args.length === 3)) { r.graf = { tipo: 'mapa', d: mapaMatriz(s.e.args, env) }; r.ed.resultado = { kind: 'val', texto: 'mapa  ' + marcaTxt(r.graf.d.mn) + ' … ' + marcaTxt(r.graf.d.mx), cu: -1 }; }          // mapa(M [, a, b]): la matriz de resultados (i = x, j = y)
@@ -621,7 +629,7 @@
         grupo.forEach((x, i) => x.el.classList.toggle('progl', i > 0 && i < grupo.length - 1));          // barra vertical a la izquierda del cuerpo del programa (como el bloque de Mathcad/WPF)
         try {
           const ult = HK.M.programa(grupo.map((x) => x.ed.texto() + (x.sil ? ';' : '')), env);
-          if (ult && !grupo[0].prog.tecleado) grupo[grupo.length - 1].ed.resultado = valorRes(ult.v);
+          if (ult && !grupo[0].prog.tecleado && !/^(for|while|if)\b/.test(grupo[0].ed.texto().trim())) grupo[grupo.length - 1].ed.resultado = valorRes(ult.v);          // un bucle for/while/if no devuelve valor: sin «end = 10»
         } catch (e) { grupo[grupo.length - 1].ed.resultado = { kind: 'err', texto: e.message }; }
         continue;
       }

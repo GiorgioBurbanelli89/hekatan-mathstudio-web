@@ -685,5 +685,8 @@
 "busca en lista de pares": "looks up in a list of pairs",
 "aplica una función a cada elemento": "applies a function to each element",
 "función de la hoja": "sheet function",
-"variable de la hoja": "sheet variable"
+"variable de la hoja": "sheet variable",
+"Región nueva escrita como script (for / while / if … end)": "New region written as a script (for / while / if … end)",
+"El bucle donde está el cursor: verlo como código con sangría o como nodos editables (Ctrl+K)": "The loop at the cursor: view it as indented code or as editable nodes (Ctrl+K)",
+"Pon el cursor en una línea del bucle": "Put the cursor on a line of the loop"
 }
