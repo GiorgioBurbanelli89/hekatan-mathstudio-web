@@ -150,7 +150,8 @@
   function Mate(math, res) {
     const e = Els(math).find((x) => N(x) !== 'resultFormat' && N(x) !== 'formattingOverrides' && N(x) !== 'provenance'); if (!e) return;
     if ((N(e) === 'eval' || N(e) === 'define') && Els(e)[0] && N(Els(e)[0]) === 'id' && Valor(Els(e)[0]).trim() === 'ORIGIN')
-    { res.push(Item('texto', 'Mathcad: ORIGIN = ' + _origen + (_origen === 1 ? ' (la misma base que Math Studio: los índices empiezan en 1)' : ' (los índices se pasaron a base 1, la de Math Studio)'), false)); return; }
+    { _reg = Object.assign({}, _reg, { w: Math.max(_reg && _reg.w || 0, 460) });          // la nota es más larga que la región «ORIGIN := 1» (Prime guarda su ancho real, ~90 px): sin esto el texto se apretaba en una columna y pisaba lo de abajo
+      res.push(Item('texto', 'Mathcad: ORIGIN = ' + _origen + (_origen === 1 ? ' (la misma base que Math Studio: los índices empiezan en 1)' : ' (los índices se pasaron a base 1, la de Math Studio)'), false)); return; }
     let s; _igualdad = false; _previas = []; _loc.clear(); let guard = null; const rref = Attr(math, 'resultRef'); if (rref != null && _res.has(rref)) guard = XmlTexto(_res.get(rref)); _mostrar = guard != null;
     if (HK.mcdxInfoMate) try { _reg = Object.assign({}, _reg, { mate: HK.mcdxInfoMate(e, rref != null && _res.has(rref) ? _res.get(rref) : null, Ident) }); } catch (ex0) { }          // qué es la región (definición, evaluación), unidad de salida, unidades SI del resultado
     try { s = Linea(e); }
