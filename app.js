@@ -248,6 +248,11 @@
       else copia();
     }, (e) => estado('No se pudo armar el enlace: ' + e.message));
   };
+  // «Ver en línea»: la misma hoja en la web PÚBLICA (navegador), en el mismo idioma. En el APK, «web=1» hace que Android la mande al navegador.
+  $('m-enlinea').onclick = () => enlaceHoja().then((url) => {
+    if (/androidplatform\.net$/.test(location.hostname) || !/^https?:$/.test(location.protocol)) location.href = url.replace('?lang=', '?web=1&lang=');
+    else window.open(url, '_blank', 'noopener');
+  }, (e) => estado('No se pudo armar el enlace: ' + e.message));
   HK.enlaceHoja = enlaceHoja;
   // Script de Hekatan LISP: la hoja como texto (se copia, se descarga como .lisp, se edita y se vuelve a aplicar con la misma importación del WPF)
   $('m-hlisp').onclick = () => {
