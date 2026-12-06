@@ -219,13 +219,17 @@
     if (!tocada && HK.ejActual) return base + '#ej=' + HK.ejActual;
     if (!tocada && HK.ejArchivo) return base + '#ej=' + encodeURIComponent(HK.ejArchivo);
     const txt = (!tocada && HK.lispFuente) || HK.hlisp.exporta(H().guarda());
-    const u8 = new TextEncoder().encode(txt);
-    if (typeof CompressionStream === 'function') {
-      const z = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
-      return base + '#lz=' + b64url(z);
-    }
-    return base + '#lisp=' + b64url(u8);
+    const k = await enlaceCorto(txt);          // SIEMPRE corto (Jorge: ningún enlace con muchos caracteres): la hoja se guarda en hekatan-compartir
+    if (k) return base + '#s=' + encodeURIComponent(k);
+    throw new Error('sin internet no hay enlace corto: guarda la hoja como archivo (Archivo › Guardar) y compártela así');
   }
+  // enlace CORTO (~60 caracteres): la hoja se guarda en el servicio hekatan-compartir (el mismo de Hekatan LISP) y el enlace lleva solo su clave
+  async function enlaceCorto(txt) {
+    try { const r = await fetch(COMPARTIR + '/h', { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: txt }); if (r.ok) return (await r.json()).k || null; } catch (e) { }
+    return null;
+  }
+  const COMPARTIR = 'https://hekatan-compartir.j-b-jazz.workers.dev';
+  HK.enlaceCorto = enlaceCorto;
   function aviso(t) { let a = document.getElementById('hk-toast'); if (!a) { a = document.createElement('div'); a.id = 'hk-toast'; a.style.cssText = 'position:fixed;left:50%;bottom:42px;transform:translateX(-50%);z-index:60;background:#1e7d45;color:#fff;padding:7px 16px;border-radius:8px;font:13px Segoe UI,sans-serif;box-shadow:0 2px 10px #0004;transition:opacity .3s'; document.body.appendChild(a); } a.textContent = t; a.style.opacity = '1'; clearTimeout(a._t); a._t = setTimeout(() => { a.style.opacity = '0'; }, 2200); }
   function dialogoEnlace(url) {          // sin portapapeles (http, permiso denegado…): el enlace en un cuadro, ya seleccionado, para Ctrl+C
     let v = document.getElementById('hk-enlace'); if (v) v.remove();
@@ -263,15 +267,8 @@
     const tocada = (H().reg || []).some((q) => q.editado);
     const txt = (!tocada && HK.lispFuente) || HK.hlisp.exporta(H().guarda());
     const abre = (url) => { const w = G.open(url, '_blank', 'noopener,noreferrer'); estado('Hoja abierta en Hekatan LISP (pestaña nueva)'); return w; };
-    if (typeof CompressionStream === 'function') {
-      const z = new Uint8Array(await new Response(new Blob([new TextEncoder().encode(txt)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
-      const url = WEB_LISP + '#h=' + b64url(z);
-      if (url.length <= 60000) return abre(url);
-    }
-    try {
-      const r = await fetch('https://hekatan-compartir.j-b-jazz.workers.dev/h', { method: 'POST', headers: { 'Content-Type': 'text/plain; charset=utf-8' }, body: txt });
-      if (r.ok) { const k = (await r.json()).k; if (k) return abre(WEB_LISP + '#s=' + encodeURIComponent(k)); }
-    } catch (e) { /* sin red: se descarga */ }
+    const k = await enlaceCorto(txt);          // siempre enlace CORTO (#s=); sin red: se descarga el .lisp
+    if (k) return abre(WEB_LISP + '#s=' + encodeURIComponent(k));
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
     a.download = String(HK.ejArchivo || 'hoja.lisp').replace(/\.(lisp|hlisp|hmath)$/i, '') + '.lisp'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     abre(WEB_LISP); aviso('Hoja grande: se descargó ' + a.download + ' → en Hekatan LISP usa Archivo › Abrir');
@@ -876,6 +873,8 @@
     }
     if (ej) { let n = ''; try { n = decodeURIComponent(ej[1]); } catch (e) { return; } if (!n || /[\\/]|\.\./.test(n)) return; abreEjemplo((/\.(lisp|hlisp)$/i.test(n) ? HK.dirHlisp() : 'ejemplos/') + n); return; }
     const abreTxt = (txt) => { HK.ejActual = null; HK.ejArchivo = null; H().abre(JSON.stringify(HK.hlisp.importa(txt))); HK.lispFuente = txt; estado('Hoja abierta desde el enlace'); setTimeout(pagina, 50); };
+    const sc = /^#s=([A-Za-z0-9_-]+)/.exec(location.hash || '');          // «#s=<clave>»: enlace CORTO (la hoja está en hekatan-compartir)
+    if (sc) { fetch(COMPARTIR + '/h/' + encodeURIComponent(sc[1])).then((r) => (r.ok ? r.text() : Promise.reject(new Error('no se encontró la hoja ' + sc[1])))).then(abreTxt, (e) => estado('No se pudo abrir la hoja del enlace: ' + e.message)); return; }
     const z = /^#lz=([A-Za-z0-9_-]+)$/.exec(location.hash || '');          // «#lz=»: el script comprimido (deflate-raw) del botón Compartir
     if (z) {
       new Response(new Blob([deB64url(z[1])]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()
