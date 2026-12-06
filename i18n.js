@@ -121,6 +121,9 @@
     op('🇬🇧 English', () => { pon('hk-idioma-ui', 'en'); pon('hk-idioma-hoja', 'en'); recarga(); }, UI === 'en' && HO === 'en');
     op('🇷🇺 Русский', () => { pon('hk-idioma-ui', 'ru'); pon('hk-idioma-hoja', 'ru'); recarga(); }, UI === 'ru' && HO === 'ru');
     sep();
+    { const d = document.createElement('div'); d.textContent = '🔤 ' + T('Traducir esta hoja a…', 'Translate this sheet to…', 'Перевести этот лист на…'); d.style.cssText = 'padding:5px 14px;font-weight:700;color:#5a4410'; mn.appendChild(d);
+      ['es', 'en', 'ru', 'pt', 'fr', 'de', 'it', 'uk', 'zh', 'ja'].forEach((c) => op('      ' + NOMBRES[c], () => { mn.style.display = 'none'; traduceHoja(c, true); })); }
+    sep();
     op(T('Solo la barra de menús: ', 'Menus only: ', 'Только меню: ') + (UI !== 'es' ? T('pasar a español', 'switch to Spanish', 'перейти на испанский') : T('pasar a English', 'switch to English', 'перейти на английский')), () => { pon('hk-idioma-ui', UI !== 'es' ? 'es' : 'en'); recarga(); });
     op(T('Solo la hoja: ', 'Sheet only: ', 'Только лист: ') + (HO !== 'es' ? T('pasar a español', 'switch to Spanish', 'перейти на испанский') : T('pasar a English', 'switch to English', 'перейти на английский')), () => { pon('hk-idioma-hoja', HO !== 'es' ? 'es' : 'en'); recarga(); });
     sep();
@@ -200,5 +203,45 @@
     const hay = UI !== 'es' || HO !== 'es';
     fetch(CFG.dic.replace('_en', '_' + (UI !== 'es' ? UI : HO !== 'es' ? HO : 'en'))).then((r) => r.json()).then((d) => { D = d; if (hay) { nodo(document.body); obs(); } }).catch(() => { if (hay) { nodo(document.body); obs(); } });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arranca); else arranca();
+
+  // Hoja de ejemplo SIN versión rusa: al elegir Русский su TEXTO (párrafos, títulos, notas; nunca fórmulas) se traduce solo (Jorge, 6-dic-2026: «cuando presione el botón, arréglalo»).
+  // Solo hojas de EJEMPLO (públicas): las hojas propias no se mandan a ningún servicio. Lo traducido queda guardado en el navegador.
+  const NOMBRES = { en: 'English', ru: 'Русский', es: 'Español', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano', uk: 'Українська', zh: '中文', ja: '日本語' };
+  function traduceHoja(dest, manual) {          // manual = la persona pulsó «Traducir esta hoja a…»: vale para cualquier hoja y cualquier idioma de origen
+    const hoja = document.querySelector('#hoja'); if (!hoja) return;
+    const CL = 'hk-tr-' + dest; let cache = {}; try { cache = JSON.parse(localStorage.getItem(CL) || '{}'); } catch (e) { }
+    const guarda = () => { try { localStorage.setItem(CL, JSON.stringify(cache)); } catch (e) { } };
+    const pide = async (lote) => {          // varios textos en una sola petición, separados por salto de línea (el traductor los conserva)
+      const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + (manual ? 'auto' : 'es') + '&tl=' + dest + '&dt=t', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: 'q=' + encodeURIComponent(lote.join('\n')) });
+      const d = await r.json(); const out = (d[0] || []).map((x) => x[0] || '').join('').split('\n');
+      return out.length === lote.length ? out : null;
+    };
+    let ocupado = false, otra = false, tmr = null, aviso = false;
+    const corre = async () => {
+      if (!manual && !HK.ejActual) return;          // automático solo en hojas de ejemplo: una hoja propia sale de la PC únicamente si la persona lo pide
+      if (ocupado) { otra = true; return; } ocupado = true;
+      try {
+        const nodos = [], w = document.createTreeWalker(hoja, NodeFilter.SHOW_TEXT); let n;
+        while ((n = w.nextNode())) {
+          const p = n.parentElement; if (!p || !p.closest('.txt') || p.closest('textarea, .cad-vista')) continue;
+          if (document.activeElement && p.closest('.txt').contains(document.activeElement)) continue;          // lo que se está escribiendo no se toca
+          const t = n.nodeValue; if (!/[\p{L}]{3}/u.test(t) || (dest === 'ru' && !manual && /[\u0400-\u04FF]/.test(t)) || n._hkTr === dest) { continue; }
+          nodos.push(n);
+        }
+        const falta = [...new Set(nodos.map((x) => x.nodeValue.trim().replace(/\s*\n\s*/g, ' ')).filter((t) => !(t in cache)))];
+        for (let i = 0; i < falta.length;) {          // lotes de hasta ~3500 caracteres
+          const lote = []; let c = 0; while (i < falta.length && (c + falta[i].length < 3500 || !lote.length)) { c += falta[i].length + 1; lote.push(falta[i++]); }
+          try { const t = await pide(lote); if (t) lote.forEach((x, k) => { cache[x] = t[k]; }); } catch (e) { break; }          // sin internet: queda en español
+        }
+        guarda(); let hecho = 0;
+        for (const x of nodos) { const k = x.nodeValue.trim().replace(/\s*\n\s*/g, ' '), v = cache[k]; if (v) { const m = /^(\s*)[\s\S]*?(\s*)$/.exec(x.nodeValue); x.nodeValue = m[1] + v + m[2]; x._hkTr = dest; hecho++; } }
+        if (hecho && !aviso) { aviso = true; const a = document.createElement('div'); a.textContent = '🌐 ' + T('Hoja traducida automáticamente a ', 'Sheet machine-translated to ', 'Лист автоматически переведён на ') + (NOMBRES[dest] || dest); a.style.cssText = 'position:fixed;left:12px;bottom:34px;z-index:9999;background:#fff6dc;border:1px solid #b08a2e;border-radius:10px;padding:4px 10px;font:12px Segoe UI,sans-serif;color:#5a4410'; document.body.appendChild(a); setTimeout(() => a.remove(), 6000); }
+      } finally { ocupado = false; if (otra) { otra = false; tmr = setTimeout(corre, 300); } }
+    };
+    if (manual) { corre(); return; }
+    new MutationObserver(() => { clearTimeout(tmr); tmr = setTimeout(corre, 700); }).observe(hoja, { childList: true, subtree: true });
+    tmr = setTimeout(corre, 1500);
+  }
+  function autoTraduce() { if (HO === 'ru') traduceHoja('ru', false); }          // Русский: la hoja de ejemplo sin versión rusa se traduce sola
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { arranca(); autoTraduce(); }); else { arranca(); autoTraduce(); }
 })(window);

@@ -4,6 +4,7 @@
 "174 Taludes como XSLOPE - Fellenius, Bishop, Janbu, Cuerpo de Ingenieros, Lowe-Karafiath, Spencer y Morgenstern-Price en ecuaciones.lisp",
 "177 Zapata aislada 1.5x1.5 - presion rigida vs SAFE y OpenSees, suelo elastico y comprobacion geotecnica.lisp",
 "190 Talud calculado por elementos finitos en la hoja - funciones de forma, Jacobiano, rigidez, Drucker-Prager y Newton.lisp",
+"212 SAP2000 verificacion 2-001 - patch test de placa a flexion con el DKE y el DSE de Wilson en elementos irregulares.lisp",
 "236 Funciones de forma simbolicas - se deducen una vez y despues solo se reemplazan numeros.lisp",
 "237 Cuadratura de Gauss - simbolos, numeros, bucle y grafica.lisp"
 ]
