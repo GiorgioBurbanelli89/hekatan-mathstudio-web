@@ -214,7 +214,8 @@
   const b64url = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const deB64url = (t) => { let b = t.replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; return Uint8Array.from(atob(b), (c) => c.charCodeAt(0)); };
   async function enlaceHoja() {
-    const base = location.href.split('#')[0].split('?')[0];
+    // dentro del APK (appassets.androidplatform.net / file:) la dirección solo existe en ese celular: el enlace va a la web PÚBLICA
+    const base = /^https?:$/.test(location.protocol) && !/androidplatform\.net$|^localhost$|^127\./.test(location.hostname) ? location.href.split('#')[0].split('?')[0] : 'https://giorgioburbanelli89.github.io/hekatan-mathstudio-web/';
     const tocada = (H().reg || []).some((q) => q.editado);
     if (!tocada && HK.ejActual) return base + '#ej=' + HK.ejActual;
     if (!tocada && HK.ejArchivo) return base + '#ej=' + encodeURIComponent(HK.ejArchivo);
