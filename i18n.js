@@ -123,6 +123,12 @@
     b.addEventListener('click', (e) => { e.stopPropagation(); const r = b.getBoundingClientRect(); mn.style.left = Math.min(r.left, innerWidth - 310) + 'px'; mn.style.top = (r.bottom + 4) + 'px'; mn.style.display = mn.style.display === 'none' ? 'block' : 'none'; });
     document.addEventListener('click', () => { mn.style.display = 'none'; });
     m.appendChild(b);
+    { const bs = document.getElementById('btn-solo'); if (bs) { bs.after(b); b.style.margin = '0 0 0 8px'; } }          // Hekatan LISP: junto a «Solo resultado / Volver al editor», visible también con la hoja sola
+    // celular: el menú va escondido detrás de ☰ → el botón de idioma se pasa a la barra de arriba, siempre a la vista (corto: «🌐 RU»)
+    let n = 0; const mov = () => { const bm = document.getElementById('barra-movil');
+      if (bm && document.body.classList.contains('movil')) { b.textContent = '🌐 ' + UI.toUpperCase() + (HO !== UI ? '/' + HO.toUpperCase() : ''); b.style.margin = '0 4px'; b.style.alignSelf = 'center'; const hb = document.getElementById('hamb'); if (hb) hb.after(b); else bm.prepend(b); return; }
+      if (++n < 40) setTimeout(mov, 150); };
+    mov();
   }
   // ---------------------------------------------------------------- traducir la selección con clic derecho
   const lineas = {};
