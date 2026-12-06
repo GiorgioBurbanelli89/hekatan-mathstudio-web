@@ -243,9 +243,9 @@
         else if (nodos.length) avisa('⚠ ' + T('No se pudo traducir (¿sin internet?)', 'Could not translate (no internet?)', 'Не удалось перевести (нет интернета?)'));
       } finally { ocupado = false; if (otra) { otra = false; tmr = setTimeout(corre, 300); } }
     };
-    if (manual) { corre(); return; }
-    new MutationObserver(() => { clearTimeout(tmr); tmr = setTimeout(corre, 700); }).observe(hoja, { childList: true, subtree: true });
-    tmr = setTimeout(corre, 1500);
+    if (hoja._hkTrObs) hoja._hkTrObs.disconnect();          // un solo vigilante: el último idioma pedido (al recalcular, el dibujo se rehace y su título se vuelve a traducir)
+    hoja._hkTrObs = new MutationObserver(() => { clearTimeout(tmr); tmr = setTimeout(corre, 700); }); hoja._hkTrObs.observe(hoja, { childList: true, subtree: true });
+    if (manual) corre(); else tmr = setTimeout(corre, 1500);
   }
   function autoTraduce() { if (HO === 'ru') traduceHoja('ru', false); }          // Русский: la hoja de ejemplo sin versión rusa se traduce sola
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { arranca(); autoTraduce(); }); else { arranca(); autoTraduce(); }
