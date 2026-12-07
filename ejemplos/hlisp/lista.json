@@ -167,8 +167,8 @@
 "158 Placa delgada DKE de Wilson - libro 2005 cap. 8, simbolos, K, igual a la DKQ de Batoz y tabla 8.2.lisp",
 "159 Placa con cortante DSE de Wilson - libro 2005 cap. 8, K 16x16, condensacion y tabla 8.2.lisp",
 "160 Errata de la Ec. 8.9 de Wilson - parche de cortante en un trapecio, la impresa contra la inversa de la 8.8.lisp",
-"161 Matriz simbolica - determinante e inversa.lisp",
 "160 Erratum of Eq. 8.9 of Wilson - constant shear patch test on a trapezoid, printed equation vs inverse of 8.8 (EN).lisp",
+"161 Matriz simbolica - determinante e inversa.lisp",
 "162 La membrana Q4 paso a paso - constitutiva, funciones de forma, Jacobiano, B, Gauss y rigidez.lisp",
 "163 De la ecuacion diferencial al elemento finito - una barra paso a paso con numeros.lisp",
 "165 Los elementos finitos de Hekatan Geotechnic paso a paso - simbolos y luego numeros, T6, Mohr-Coulomb y reduccion de resistencia.lisp",
@@ -178,7 +178,6 @@
 "169 El elemento ITW 1990 paso a paso - B con el giro, Gauss 3x3, estabilizacion y condensacion de las burbujas, K de 12x12 contra MATLAB.lisp",
 "170 La membrana con rotaciones normales de Wilson (cap. 9) - lo que usan SAP2000 y ETABS, paso a paso y contra el BFS.lisp",
 "171 El kernel de CSI para la membrana con giro (drilling) - Allman, proyeccion, rango uno, reloj de arena y burbuja, contra la ITW 1990.lisp",
-"Placa Kirchhoff BFS simbolica - forma, Jacobiano, B y k contra wxMaxima.lisp",
 "172 Muro en voladizo de Manabi - Coulomb y Mononobe-Okabe contra GEO5, en Math Studio y Hekatan LISP.lisp",
 "173 Portico de un piso - analisis lineal y no lineal P-Delta, deformada y diagramas 2D y 3D, contra OpenSees.lisp",
 "174 Taludes como XSLOPE - Fellenius, Bishop, Janbu, Cuerpo de Ingenieros, Lowe-Karafiath, Spencer y Morgenstern-Price en ecuaciones.lisp",
@@ -237,5 +236,6 @@
 "234 Шарнирно опёртая балка с равномерной нагрузкой - вывод M(x) и прогиба, наибольший момент и прогиб.lisp",
 "235 Prueba de contacto - dos bloques que se aprietan, resbalan y se despegan, y una varilla que resbala en el hormigon, a mano contra Hekatan CAE.lisp",
 "236 Funciones de forma simbolicas - se deducen una vez y despues solo se reemplazan numeros.lisp",
-"237 Cuadratura de Gauss - simbolos, numeros, bucle y grafica.lisp"
+"237 Cuadratura de Gauss - simbolos, numeros, bucle y grafica.lisp",
+"Placa Kirchhoff BFS simbolica - forma, Jacobiano, B y k contra wxMaxima.lisp"
 ]
