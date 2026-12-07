@@ -407,3 +407,10 @@ body.lectura #estado #msg, body.lectura #estado #motor { display:none; }
 body.lectura #estado { justify-content:center; }
 #hk-salir-lectura { display:none; position:fixed; top:10px; right:18px; z-index:80; border:1px solid #9aa5b5; background:#fff; border-radius:16px; padding:6px 14px; font:600 13px Segoe UI, sans-serif; color:var(--azul); cursor:pointer; box-shadow:0 2px 8px #0003; }
 body.lectura #hk-salir-lectura { display:block; }
+
+#acerca-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+#acerca-modal .ac-caja{width:min(520px,100%);background:#fff;color:#222;border:1px solid #888;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:18px 22px;border-radius:6px}
+#acerca-modal h2{margin:0 0 2px;font-size:18px}
+#acerca-modal .ac-sub{color:#666;font-size:12.5px;margin-bottom:10px}
+#acerca-modal p{margin:0 0 14px;line-height:1.5;font-size:13.5px}
+#acerca-modal button{padding:5px 18px;font:inherit;cursor:pointer}

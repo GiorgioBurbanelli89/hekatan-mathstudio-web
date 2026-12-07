@@ -257,6 +257,20 @@
     else window.open(url, '_blank', 'noopener');
   }, (e) => estado('No se pudo armar el enlace: ' + e.message));
   HK.enlaceHoja = enlaceHoja;
+  const AVISO_RESP = 'Aviso de responsabilidad: Hekatan Math Studio se entrega «tal cual» (as is), sin garantía de ningún tipo, expresa ni implícita, sobre la exactitud o la confiabilidad de los resultados. Es una herramienta de cálculo: el usuario debe entender las hipótesis del programa y verificar los resultados por su cuenta. La responsabilidad del diseño y del cálculo es siempre del ingeniero que lo firma.';
+  // «Acerca de»: nombre y AVISO DE RESPONSABILIDAD (solo al pedirlo desde Ayuda; nada emergente al arrancar). Texto traducido por i18n (clave = español).
+  $('m-acerca').onclick = () => {
+    cierra(); const v0 = document.getElementById('acerca-modal'); if (v0) { v0.remove(); return; }
+    const t = (s) => (HK.t ? HK.t(s) : s), v = document.createElement('div'); v.id = 'acerca-modal';
+    const caja = document.createElement('div'); caja.className = 'ac-caja'; caja.setAttribute('role', 'dialog');
+    const h = document.createElement('h2'); h.textContent = 'Hekatan Math Studio';
+    const sub = document.createElement('div'); sub.className = 'ac-sub'; sub.textContent = t('Acerca de Hekatan Math Studio');
+    const p = document.createElement('p'); p.textContent = t(AVISO_RESP);
+    const b = document.createElement('button'); b.textContent = t('Cerrar'); b.onclick = () => v.remove();
+    caja.append(h, sub, p, b); v.append(caja); v.onclick = (e) => { if (e.target === v) v.remove(); };
+    document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { v.remove(); document.removeEventListener('keydown', esc); } });
+    document.body.append(v);
+  };
   // Script de Hekatan LISP: la hoja como texto (se copia, se descarga como .lisp, se edita y se vuelve a aplicar con la misma importación del WPF)
   $('m-hlisp').onclick = () => {
     let v = document.getElementById('hlisp-modal'); if (v) { v.remove(); return; }

@@ -769,5 +769,9 @@
 "variable de la hoja": "переменная листа",
 "Región nueva escrita como script (for / while / if … end)": "Новая область в виде скрипта (for / while / if … end)",
 "El bucle donde está el cursor: verlo como código con sangría o como nodos editables (Ctrl+K)": "Цикл под курсором: показать как код с отступами или как редактируемые узлы (Ctrl+K)",
-"Pon el cursor en una línea del bucle": "Поставьте курсор на строку цикла"
+"Pon el cursor en una línea del bucle": "Поставьте курсор на строку цикла",
+"Aviso de responsabilidad: Hekatan Math Studio se entrega «tal cual» (as is), sin garantía de ningún tipo, expresa ni implícita, sobre la exactitud o la confiabilidad de los resultados. Es una herramienta de cálculo: el usuario debe entender las hipótesis del programa y verificar los resultados por su cuenta. La responsabilidad del diseño y del cálculo es siempre del ingeniero que lo firma.": "Отказ от ответственности: Hekatan Math Studio предоставляется «как есть» (as is), без каких-либо гарантий, явных или подразумеваемых, относительно точности или надёжности результатов. Это инструмент для расчётов: пользователь должен понимать допущения программы и самостоятельно проверять результаты. Ответственность за проект и расчёт всегда несёт инженер, который их подписывает.",
+"Ayuda": "Справка",
+"Acerca de Hekatan Math Studio": "О программе Hekatan Math Studio",
+"Cerrar": "Закрыть"
 }
