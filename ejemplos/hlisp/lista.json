@@ -237,5 +237,7 @@
 "235 Prueba de contacto - dos bloques que se aprietan, resbalan y se despegan, y una varilla que resbala en el hormigon, a mano contra Hekatan CAE.lisp",
 "236 Funciones de forma simbolicas - se deducen una vez y despues solo se reemplazan numeros.lisp",
 "237 Cuadratura de Gauss - simbolos, numeros, bucle y grafica.lisp",
+"238 Viga de gran peralte - cuando crece la altura ya no flecta, Euler-Bernoulli contra Timoshenko, corte contra flexion y el bloque sobre el suelo.lisp",
+"239 Contacto caja sobre el suelo con dos membranas - equilibrio estatico, peso, deslizamiento y vuelco, Signorini, Coulomb y conjunto activo, a mano igual que Abaqus.lisp",
 "Placa Kirchhoff BFS simbolica - forma, Jacobiano, B y k contra wxMaxima.lisp"
 ]
