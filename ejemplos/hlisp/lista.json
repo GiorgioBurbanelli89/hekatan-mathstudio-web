@@ -240,5 +240,7 @@
 "238 Viga de gran peralte - cuando crece la altura ya no flecta, Euler-Bernoulli contra Timoshenko, corte contra flexion y el bloque sobre el suelo.lisp",
 "239 Contacto caja sobre el suelo con dos membranas - equilibrio estatico, peso, deslizamiento y vuelco, Signorini, Coulomb y conjunto activo, a mano igual que Abaqus.lisp",
 "241 Historia del contacto en elementos finitos - de la estatica al contacto, Signorini, Coulomb, nudo a nudo, penalidad y Lagrange con el bloque de la serie.lisp",
+"242 Formulacion fuerte y debil desde el paper ITW 1990 - equilibrio, por partes, barra, membrana Q4 y giro de taladro.lisp",
+"244 Historia del contacto desde dos Q4 - nudos compartidos, atadura, junta kn ks, nudo a nudo, penalidad y Lagrange, mortar, Coulomb y vuelco, solo estatica.lisp",
 "Placa Kirchhoff BFS simbolica - forma, Jacobiano, B y k contra wxMaxima.lisp"
 ]
