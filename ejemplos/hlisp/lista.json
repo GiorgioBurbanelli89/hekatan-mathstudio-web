@@ -239,5 +239,6 @@
 "237 Cuadratura de Gauss - simbolos, numeros, bucle y grafica.lisp",
 "238 Viga de gran peralte - cuando crece la altura ya no flecta, Euler-Bernoulli contra Timoshenko, corte contra flexion y el bloque sobre el suelo.lisp",
 "239 Contacto caja sobre el suelo con dos membranas - equilibrio estatico, peso, deslizamiento y vuelco, Signorini, Coulomb y conjunto activo, a mano igual que Abaqus.lisp",
+"241 Historia del contacto en elementos finitos - de la estatica al contacto, Signorini, Coulomb, nudo a nudo, penalidad y Lagrange con el bloque de la serie.lisp",
 "Placa Kirchhoff BFS simbolica - forma, Jacobiano, B y k contra wxMaxima.lisp"
 ]
