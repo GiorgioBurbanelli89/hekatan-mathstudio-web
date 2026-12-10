@@ -242,5 +242,6 @@
 "241 Historia del contacto en elementos finitos - de la estatica al contacto, Signorini, Coulomb, nudo a nudo, penalidad y Lagrange con el bloque de la serie.lisp",
 "242 Formulacion fuerte y debil desde el paper ITW 1990 - equilibrio, por partes, barra, membrana Q4 y giro de taladro.lisp",
 "244 Historia del contacto desde dos Q4 - nudos compartidos, atadura, junta kn ks, nudo a nudo, penalidad y Lagrange, mortar, Coulomb y vuelco, solo estatica.lisp",
+"248 Placa de acero sobre pedestal de concreto - presion de contacto y despegue, placa delgada, Q4 con modos incompatibles, fuerza por nudo que toca y conjunto activo contra Abaqus.lisp",
 "Placa Kirchhoff BFS simbolica - forma, Jacobiano, B y k contra wxMaxima.lisp"
 ]
