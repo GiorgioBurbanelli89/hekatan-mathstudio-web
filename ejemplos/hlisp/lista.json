@@ -243,5 +243,6 @@
 "242 Formulacion fuerte y debil desde el paper ITW 1990 - equilibrio, por partes, barra, membrana Q4 y giro de taladro.lisp",
 "244 Historia del contacto desde dos Q4 - nudos compartidos, atadura, junta kn ks, nudo a nudo, penalidad y Lagrange, mortar, Coulomb y vuelco, solo estatica.lisp",
 "248 Placa de acero sobre pedestal de concreto - presion de contacto y despegue, placa delgada, Q4 con modos incompatibles, fuerza por nudo que toca y conjunto activo contra Abaqus.lisp",
+"249 Portico espacial de dos pisos - de la rigidez de la barra a los desplazamientos y los periodos, contra NumPy, OpenSees y Hekatan Struct.lisp",
 "Placa Kirchhoff BFS simbolica - forma, Jacobiano, B y k contra wxMaxima.lisp"
 ]
