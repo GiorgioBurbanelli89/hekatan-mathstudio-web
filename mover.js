@@ -1,5 +1,7 @@
 // Hekatan Math Studio Web — desplazar las regiones (como MoverRegiones.cs del WPF).
-// Se agarra por el BORDE IZQUIERDO (franja de 10 px), por las franjas de arriba/abajo (6 px) o con Alt+arrastrar.
+// Se agarra desde CUALQUIER PARTE de un texto o una ecuación que no se esté editando (28-dic-2026, Jorge: «solo de la parte izquierda
+// se puede seleccionar»): un clic suelto sigue entrando a editar; arrastrar la mueve. También por el borde izquierdo (10 px), las franjas
+// de arriba/abajo (6 px) o Alt+arrastrar. Ctrl+V pega DEBAJO de la región seleccionada o de la última tocada (antes, siempre al final).
 // La hoja web es un FLUJO de filas: al soltar la región se coloca arriba/abajo de otra (fila nueva) o a su derecha (misma línea), y se recalcula.
 (function (G) {
   const HK = G.HK, FR = 10, BV = 6, AZUL = '#2D7DD2';
@@ -9,6 +11,15 @@
   const estado = (t) => { if (HK.app && HK.app.estado) HK.app.estado(t); };
   const sel = new Set();          // regiones seleccionadas (Mayús+clic en la franja, o banda)
   let hov = null, ag = null, arr = null, banda = null, guia = null;
+  let enEd = null, ultimo = null;          // enEd: la región en la que se entró a editar con un clic · ultimo: la última región tocada (ancla del pegado)
+  const editando = (u) => { const a = document.activeElement; if (a && a !== document.body && u.contains(a)) return true; return u === enEd && !!(H().hayActivo && H().hayActivo()); };
+  // Agarre LIBRE: desde cualquier punto de un texto, una ecuación o un grupo que NO se está editando. Dentro de la que se edita, arrastrar
+  // sigue seleccionando su contenido. Fuera quedan lo que necesita su propio arrastre: CAD, código, deslizadores, dibujos y gráficas 3D.
+  function agarreLibre(u, e) {
+    if (!u.matches('.txt, .eq, .grupo') || editando(u)) return false;
+    const t = e.target; if (enInline(t) || interactivo(t)) return false;
+    return !(t && t.closest && t.closest('.g3d, .cad, .cod, .raw, .slider, .dib-vista'));
+  }
 
   const unidad = (t) => (t && t.closest) ? t.closest('#hoja > .fila > *') : null;          // la región: hijo directo de una línea (ecuación, grupo de ecuaciones, texto, deslizador, CAD, bloque)
   const GAP = 12;          // margen a la izquierda de la región (relleno de la línea) que también agarra: el asa visible nunca queda «fuera»
@@ -122,13 +133,14 @@
   papel.addEventListener('mousedown', (e) => {
     if (e.button !== 0 || e._mv) return;
     if (HK.tactil && HK.tactil.reciente()) return;          // CELULAR: el mousedown que fabrica el navegador tras un TOQUE no arrastra ni selecciona (antes se comía el toque: preventDefault → el texto no tomaba el foco y la ecuación no abría el teclado)
-    const u = unidadEn(e);
-    if (u && !u.classList.contains('oculto') && zona(u, e)) {
+    const u = unidadEn(e); if (u) ultimo = u;
+    const libre = !!(u && !u.classList.contains('oculto') && !zona(u, e) && agarreLibre(u, e));
+    if (u && !u.classList.contains('oculto') && (libre || zona(u, e))) {
       e.preventDefault(); e.stopPropagation(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       if (e.shiftKey) { marca(u, !sel.has(u)); H().desactiva(); return; }          // Mayús+clic en la franja: suma / quita de la selección
       if (!sel.has(u)) limpiaSel();
       const grupo = sel.has(u) ? vivas() : [u];
-      arr = { u, l0: new Map(grupo.map((q) => [q, q.getBoundingClientRect().left])), oy: e.clientY - u.getBoundingClientRect().top, x0: e.clientX, y0: e.clientY, st0: area.scrollTop, sl0: area.scrollLeft, grupo: enOrden(grupo), movio: false, ult: e, d: null, tm: null, vert: !izq(u, e) && !esGraf(e), tgt: e.target, fuera: !unidad(e.target) };
+      arr = { u, l0: new Map(grupo.map((q) => [q, q.getBoundingClientRect().left])), oy: e.clientY - u.getBoundingClientRect().top, x0: e.clientX, y0: e.clientY, st0: area.scrollTop, sl0: area.scrollLeft, grupo: enOrden(grupo), movio: false, ult: e, d: null, tm: null, vert: libre || (!izq(u, e) && !esGraf(e)), tgt: e.target, fuera: !unidad(e.target) };
       document.body.classList.add('mv-arrastrando'); return;
     }
     if (e.target === papel || e.target === hoja || e.target === area || (e.target.classList && e.target.classList.contains('fila'))) {          // vacío: banda de selección (un clic suelto sigue como antes)
@@ -151,7 +163,7 @@
     const a = arr; if (!a) return; arr = null; if (a.tm) clearInterval(a.tm); ponGuia(null); document.body.classList.remove('mv-arrastrando');
     a.grupo.forEach((u) => { u.classList.remove('mv-vuelo'); u.style.transform = ''; });
     if (a.movio) { if (!cancela && a.d) { aplica(a.grupo, a.d, (a.ult.clientX - a.x0) / zoom(), (a.ult.clientY - a.y0) / zoom(), (a.ult.clientY - (a.oy || 0) - a.d.ub - 4) / zoom(), a.l0); estado('Región movida: hoja reacomodada y recalculada'); } }
-    else if (!cancela && (a.vert || a.fuera)) {          // clic suelto en la franja de arriba/abajo o en el relleno fuera de la región: se comporta como un clic normal en esa línea (cursor en la ecuación)
+    else if (!cancela && (a.vert || a.fuera)) { enEd = a.u;          // clic suelto en la franja de arriba/abajo o en el relleno fuera de la región: se comporta como un clic normal en esa línea (cursor en la ecuación)
       const tx = a.tgt.closest && a.tgt.closest('.txt');
       if (tx) {          // texto editable: un mousedown sintético no coloca cursor; se pone con caretRangeFromPoint
         tx.focus(); const rb = tx.getBoundingClientRect(); let rg = document.caretRangeFromPoint(a.x0, Math.max(rb.top + 2, Math.min(a.y0, rb.bottom - 2)));
@@ -162,7 +174,7 @@
       document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: a.x0, clientY: a.y0, button: 0, view: G }));
     }
     else if (!cancela) {          // un clic suelto en la franja izquierda = seleccionar
-      marca(a.u, !sel.has(a.u)); H().desactiva(); estado(sel.size + ' región(es) seleccionada(s): arrastra para mover · flechas para desplazar · Supr borra · Esc suelta');
+      marca(a.u, !sel.has(a.u)); H().desactiva(); estado(sel.size + ' región(es) seleccionada(s): arrastra para mover · Ctrl+C copia y Ctrl+V pega debajo · flechas desplazan · Supr borra · Esc suelta');
     }
   }
   function mueveBanda(e) {
@@ -176,7 +188,7 @@
     if (arr) { sueltaArr(false); return; }
     if (banda) {
       const b = banda; banda = null; if (b.el) b.el.remove();
-      if (b.on) { H().desactiva(); estado(sel.size + ' región(es) seleccionada(s): arrástralas por su borde izquierdo (o Alt+arrastrar) · Supr las borra · Esc cancela'); return; }
+      if (b.on) { H().desactiva(); estado(sel.size + ' región(es) seleccionada(s): arrástralas desde cualquier parte · Ctrl+C copia · Supr las borra · Esc cancela'); return; }
       limpiaSel(); const ev = new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: b.x0, clientY: b.y0, button: 0, view: G }); ev._mv = true; b.tgt.dispatchEvent(ev);          // clic suelto: lo de siempre (cursor en esa línea)
     }
   });
@@ -199,6 +211,23 @@
       const v = arriba ? f.previousElementSibling : f.nextElementSibling; if (v && v.classList.contains('fila')) aplica(g, { k: arriba ? 'antes' : 'despues', fila: v });
     } else if (k === 'ArrowLeft') { let v = p.previousElementSibling; while (v && set.has(v)) v = v.previousElementSibling; if (v) aplica(g, { k: 'lado', fila: p.parentElement, ref: v, desp: false }); }
     else { let v = q.nextElementSibling; while (v && set.has(v)) v = v.nextElementSibling; if (v) aplica(g, { k: 'lado', fila: q.parentElement, ref: v, desp: true }); }
+  }, true);
+  // ---------------------------------------------------------------- pegar DONDE se está, no al final
+  // hoja.js pega las regiones al final de la hoja. Aquí, antes de que lo haga, se anota el ancla (la última región seleccionada o, si no hay,
+  // la última tocada) y, en cuanto las pegó, se suben a la línea de debajo del ancla. Quedan seleccionadas: se arrastran adonde se quiera.
+  G.addEventListener('paste', (e) => {
+    const t = document.activeElement; if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+    const cd = e.clipboardData; if (!cd) return;
+    const esHoja = [...(cd.types || [])].includes('application/x-hekatan-hoja') || /^\s*\{[\s\S]*"formato"\s*:\s*"hmath/.test(cd.getData('text/plain') || '');
+    if (!esHoja) return;
+    const s = enOrden(vivas()), ancla = s.length ? s[s.length - 1] : (ultimo && ultimo.isConnected ? ultimo : null); if (!ancla) return;
+    const fAncla = ancla.parentElement, antes = new Set(hoja.children);
+    setTimeout(() => {
+      const nuevas = [...hoja.children].filter((f) => !antes.has(f) && f.classList.contains('fila'));
+      if (!nuevas.length || !fAncla || !fAncla.isConnected || nuevas[0].previousElementSibling === fAncla) return;
+      let a = fAncla; for (const f of nuevas) { a.after(f); a = f; }
+      termina(); nuevas[0].scrollIntoView({ block: 'nearest' }); estado(nuevas.length + ' línea(s) pegada(s) debajo de la región seleccionada: arrástralas adonde quieras');
+    }, 0);
   }, true);
   function seleccionaTodo() { limpiaSel(); for (const f of filas()) for (const u of f.children) marca(u, true); estado(sel.size + ' regiones seleccionadas: Ctrl+C las copia (se pegan con Ctrl+V en esta u otra hoja)'); }          // Ctrl+A: TODA la hoja (también lo oculto: las funciones auxiliares de las gráficas)
   HK.mover = { sel, seleccion: () => vivas(), aplica, destino, limpiaSel, marca, seleccionaTodo, unidades: () => filas().flatMap(hijos) };
