@@ -24,6 +24,25 @@
 peso_nudo_1 = 100 - p
 peso_nudo_2 = p
 suma = peso_nudo_1 + peso_nudo_2
+#: **Cuidado: la posición no es N_1.** Es fácil creer que «el punto está al p % de la barra» quiere decir «N_1 vale p %». No: sale **al revés**. Con el punto en la posición 0 (encima del nudo 1) el porcentaje de barra recorrido es 0, pero N_1 vale 100.
+#: **Por qué.** La posición se mide **desde** el nudo 1. El peso de un nudo crece cuando el punto se le **acerca**, o sea cuando queda más barra del **otro lado**. Regla: cada nudo pesa lo que mide el tramo del **lado contrario**.
+#: **Míralo en el dibujo** (mismo deslizador p de arriba): el tramo rojo, del punto al nudo 2, es N_1. El tramo verde, del nudo 1 al punto, es N_2 y es el único que coincide con la posición.
+#dibujo("Cada nudo pesa lo que mide el tramo del lado contrario", ud = m, escala = auto, alto = 60)
+#  rect(0, -0.015, p/100, 0.03, "verde relleno")
+#  rect(p/100, -0.015, 1 - p/100, 0.03, "rojo relleno")
+#  circulo(0, 0, 0.015, "rojo relleno")
+#  circulo(1, 0, 0.015, "verde relleno")
+#  circulo(p/100, 0, 0.015, "azul relleno")
+#  texto(-0.04, -0.08, "nudo 1", 2.8, "i")
+#  texto(0.96, -0.08, "nudo 2", 2.8, "i")
+#  texto(p/100 - 0.03, 0.06, "punto", 2.6, "i")
+#  texto(0, 0.2, "posición del punto = {p:0} % (se mide desde el nudo 1)", 2.6, "i")
+#  texto(0, 0.14, "tramo verde = {p:0} % = N2 (peso del nudo 2): igual que la posición", 2.6, "i", estilo = "verde")
+#  texto(0, -0.16, "tramo rojo = {100 - p:0} % = N1 (peso del nudo 1): lo que FALTA para llegar al nudo 2", 2.6, "i", estilo = "rojo")
+#fin
+posicion = p
+N1_no_es_la_posicion = 100 - posicion
+N2_si_es_la_posicion = posicion
 #: **Ahora lo mismo como gráfica.** El deslizador n de abajo hace igual que p, pero sobre las rectas N_1 y N_2.
 #: **Qué estás viendo.** La línea gruesa de abajo (a la altura 0) **es la barra**. Sus dos extremos marcados son los nudos: «nudo_1» a la izquierda (x = 0) y «nudo_2» a la derecha (x = 1, con L = 1).
 #: **El deslizador n** mueve un punto sobre la barra. n es la posición en porcentaje del largo: n = 0 es el nudo 1, n = 50 el centro, n = 100 el nudo 2.
