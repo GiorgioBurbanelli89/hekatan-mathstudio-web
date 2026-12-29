@@ -13,13 +13,13 @@
 #  texto(-0.04, -0.07, "nudo 1", 2.8, "i")
 #  texto(0.96, -0.07, "nudo 2", 2.8, "i")
 #  circulo(p/100, 0, 0.015, "azul relleno")
-#  texto(p/100 - 0.03, -0.07, "punto", 2.6, "i")
+#  texto(p/100 - 0.05, -0.07, "punto: {p:0} % del largo", 2.6, "i")
 #  linea(0, 0.03, 0, 0.03 + 0.3·(100 - p)/100, "gruesa rojo")
 #  linea(1, 0.03, 1, 0.03 + 0.3·p/100, "gruesa rojo")
 #  linea(0, 0.33, 1, 0.33, "trazos")
 #  texto(0.42, 0.36, "100 %", 2.4, "i")
-#  texto(0.03, 0.12, "peso del nudo 1", 2.4, "i")
-#  texto(0.76, 0.12, "peso del nudo 2", 2.4, "i")
+#  texto(0.03, 0.12, "peso del nudo 1 = {100 - p:0} %", 2.6, "i")
+#  texto(0.70, 0.12, "peso del nudo 2 = {p:0} %", 2.6, "i")
 #fin
 peso_nudo_1 = 100 - p
 peso_nudo_2 = p
