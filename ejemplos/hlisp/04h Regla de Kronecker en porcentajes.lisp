@@ -3,6 +3,28 @@
 #> Fuente: D. Logan, *A First Course in the Finite Element Method*, 6ª ed., §3.2 (elemento barra). Sigue al ejemplo 04.
 
 ## 0 · La barra dibujada: mueve el punto con el deslizador
+#: **La barra de verdad.** Abajo está la barra dibujada con sus dos nudos. El deslizador **p** mueve el punto azul: p es la posición en porcentaje del largo (p = 0 es el nudo 1, p = 100 el nudo 2).
+#: **Las dos columnas** sobre los nudos son el peso de cada uno: la del nudo 1 mide 100 − p % y la del nudo 2 mide p %. Las dos siempre suman 100.
+#slider p = 0:5:100
+#dibujo("La barra, sus nudos y el punto que se mueve", ud = m, escala = auto, alto = 70)
+#  linea(0, 0, 1, 0, "gruesa")
+#  circulo(0, 0, 0.012, "rojo relleno")
+#  circulo(1, 0, 0.012, "rojo relleno")
+#  texto(-0.04, -0.07, "nudo 1", 2.8, "i")
+#  texto(0.96, -0.07, "nudo 2", 2.8, "i")
+#  circulo(p/100, 0, 0.015, "azul relleno")
+#  texto(p/100 - 0.03, -0.07, "punto", 2.6, "i")
+#  linea(0, 0.03, 0, 0.03 + 0.3·(100 - p)/100, "gruesa rojo")
+#  linea(1, 0.03, 1, 0.03 + 0.3·p/100, "gruesa rojo")
+#  linea(0, 0.33, 1, 0.33, "trazos")
+#  texto(0.42, 0.36, "100 %", 2.4, "i")
+#  texto(0.03, 0.12, "peso del nudo 1", 2.4, "i")
+#  texto(0.76, 0.12, "peso del nudo 2", 2.4, "i")
+#fin
+peso_nudo_1 = 100 - p
+peso_nudo_2 = p
+suma = peso_nudo_1 + peso_nudo_2
+#: **Ahora lo mismo como gráfica.** El deslizador n de abajo hace igual que p, pero sobre las rectas N_1 y N_2.
 #: **Qué estás viendo.** La línea gruesa de abajo (a la altura 0) **es la barra**. Sus dos extremos marcados son los nudos: «nudo_1» a la izquierda (x = 0) y «nudo_2» a la derecha (x = 1, con L = 1).
 #: **El deslizador n** mueve un punto sobre la barra. n es la posición en porcentaje del largo: n = 0 es el nudo 1, n = 50 el centro, n = 100 el nudo 2.
 #: **Las dos líneas verticales** salen del punto de la barra hacia arriba. Una llega hasta la recta N_1 y la otra hasta la recta N_2: su altura es **cuánto pesa cada nudo en ese punto**, en porcentaje.

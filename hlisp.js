@@ -219,6 +219,13 @@
         if (nombre === 'slider' || nombre === 'anim' || nombre === 'deslizador' || nombre === 'animar') {          // #slider fplot(f1, f2, [a b]), n = lo:hi  o  n = lo:paso:hi (como Hekatan LISP) → un deslizador de la hoja (n) y la gráfica nativa que lo usa: al moverlo la curva se redibuja.
           // #anim fplot(…), n = lo:paso:hi (UNA línea; el bloque «#anim(…) … #finanim» sigue como bloque LISP) → lo mismo, con ▶/⏸ que recorre los cuadros de lo a hi y vuelve a empezar
           const ms = /^#(?:slider|anim|deslizador|animar)\s+(fplot|fresorte|fresortesim|ftrocito|friemann)\s*\((.*)\)\s*,\s*([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(-?[\d.eE+-]+)\s*:\s*(-?[\d.eE+-]+)\s*(?::\s*(-?[\d.eE+-]+)\s*)?$/u.exec(t), cod = ms && (ms[1] === 'fplot' ? traduceFplot('#fplot(' + ms[2] + ')') : ms[1] + '(' + ms[2].replace(/·/g, '*') + ')');
+          {          // «#slider n = lo:paso:hi» SOLO (sin gráfica): deslizador de TODA la hoja; lo usan los «#dibujo» y las ecuaciones que siguen (el dibujo se rehace al moverlo)
+            const m1 = /^#(?:slider|deslizador)\s+([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(-?[\d.eE+-]+)\s*:\s*(-?[\d.eE+-]+)\s*(?::\s*(-?[\d.eE+-]+)\s*)?$/u.exec(t);
+            if (m1) {
+              let lo = parseFloat(m1[2]), hi = parseFloat(m1[3]), inc = (hi - lo) / 50; if (m1[4] !== undefined) { inc = hi; hi = parseFloat(m1[4]); }
+              if (inc > 0 && hi > lo) { const nv = Math.floor((hi - lo) / inc + 1e-9); items.push({ t: 'slider', nombre: m1[1], min: lo, max: hi, valor: +(lo + Math.floor(nv / 2) * inc).toPrecision(12), inc, paso: true, solo: true }); cuenta('#slider (de la hoja)'); continue; }
+            }
+          }
           if (ms && cod) {
             let lo = parseFloat(ms[4]), hi = parseFloat(ms[5]), inc = (hi - lo) / 50, valor = (lo + hi) / 2;
             if (ms[6] !== undefined) { inc = hi; hi = parseFloat(ms[6]); }          // «n = 0:5:60»: el del medio es el PASO (Hekatan LISP · LispAnim.Valores)
@@ -321,6 +328,7 @@
         { const mnom = /^([\p{L}_][\p{L}\p{N}_]*)\s*=[^=]/u.exec(ls[ls.length - 1] || ''); ultNom = mnom && ls.length === 1 ? mnom[1] : null; }
         o.push(ls.map((l) => { if (/^\s*fplot\s*\(/.test(l)) l = l.replace(/==\s*\[([^\]]*)\]/g, (m0, q) => '== [' + q.split(';').map((f) => f.split(',').map((s) => s.trim()).join(' ')).join('; ') + ']').replace(/\s*==\s*/g, ' = ').replace(/puntos\(\[([^\]]*)\]\)/g, (m0, q) => 'puntos = [' + q.split(';').map((f) => f.split(',').map((s) => s.trim()).join(' ')).join('; ') + ']');          // vuelve a la forma de Hekatan LISP: «ec_1 = …», «puntos = [x y]»
           l = aLlaves(adiff(l)).replace(/^(\s*)fplot\s*\((.*)\[\s*([^\],]+?)\s*[, ]\s*([^\],]+?)\s*\]\s*\)\s*$/, '$1#fplot($2[$3 $4])'); return l.replace(/\s+%\s*(.*)$/, " '$1"); }).join('\n')); if (x.modo === 2) o[o.length - 1] = '#noc\n' + o[o.length - 1] + '\n#equ';
+      } else if (x.t === 'slider' && x.solo) { o.push('#slider ' + x.nombre + ' = ' + x.min + ':' + x.inc + ':' + x.max);
       } else if (x.t === 'slider') pend = x;
       else if (x.t === 'cad') o.push('#autolisp\n' + String(x.codigo || '').replace(/\s+$/, '') + '\n#fin');
       else if (x.t === 'raw') o.push(String(x.text || '').replace(/\s+$/, ''));

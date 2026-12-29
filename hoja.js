@@ -96,7 +96,7 @@
     d.innerHTML = '<span class="nom"></span><button>▶</button><input type="range"><span class="val"></span>';
     const nom = d.children[0], bt = d.children[1], rg = d.children[2], vl = d.children[3];
     nom.textContent = nombre; rg.min = min; rg.max = max; rg.step = inc || (max - min) / 100; rg.value = valor; vl.textContent = HK.fmt ? HK.fmt(parseFloat(Number(valor).toPrecision(6))) : valor;
-    const r = { t: 'slider', nombre, min, max, valor, inc: inc || (max - min) / 100, el: d, anim: !!op.anim, local: !!op.local, paso: !!op.paso };
+    const r = { t: 'slider', nombre, min, max, valor, inc: inc || (max - min) / 100, el: d, anim: !!op.anim, local: !!op.local, paso: !!op.paso, solo: !!op.solo };
     if (op.anim) { bt.title = 'Reproducir / pausar la animación'; d.title = 'Animación de Hekatan LISP: ▶ recorre ' + nombre + ' de ' + min + ' a ' + max; }
     rg.addEventListener('input', () => { r.valor = parseFloat(rg.value); vl.textContent = HK.fmt(r.valor); resolver(); });
     let tm = null;
@@ -1080,7 +1080,7 @@
         })(r.el); const o = { t: 'parrafo', seg }; if (r.titulo) { o.titulo = true; o.nivel = r.nivel; } if (mismaLineaDe(r)) o.mismaLinea = true; emp(r, o);
       }
       else if (r.t === 'txt') { const o = { t: 'texto', text: r.el.textContent }; if (r.titulo) { o.titulo = true; o.nivel = r.nivel; } if (r.debajo) o.debajo = true; if (r.el.classList.contains('nota')) o.nota = true; if (mismaLineaDe(r)) o.mismaLinea = true; if (r.el.querySelector('*') || r.el.getAttribute('style')) o.html = r.el.innerHTML; if (r.fuente && r.el.innerHTML === r.htmlIni) o.fuente = r.fuente; emp(r, o); }
-      else if (r.t === 'slider') emp(r, { t: 'slider', nombre: r.nombre, min: r.min, max: r.max, valor: r.valor, inc: r.inc, ...(r.anim ? { anim: true } : {}), ...(r.local ? { local: true } : {}), ...(r.paso ? { paso: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
+      else if (r.t === 'slider') emp(r, { t: 'slider', nombre: r.nombre, min: r.min, max: r.max, valor: r.valor, inc: r.inc, ...(r.anim ? { anim: true } : {}), ...(r.local ? { local: true } : {}), ...(r.paso ? { paso: true } : {}), ...(r.solo ? { solo: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
       else if (r.t === 'cad') emp(r, { t: 'cad', codigo: r.ta.value, ...(r.titulo ? { titulo: r.titulo } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
       else if (r.t === 'raw') emp(r, { t: 'raw', text: r.ta.value, ...(r.oculto ? { oculto: true } : {}), ...(mismaLineaDe(r) ? { mismaLinea: true } : {}) });
       else if (r.enTexto) continue;          // ya va dentro de su párrafo
