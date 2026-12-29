@@ -21,8 +21,13 @@
 #  texto(0.03, 0.12, "peso del nudo 1 = {100 - p:0} %", 2.6, "i")
 #  texto(0.70, 0.12, "peso del nudo 2 = {p:0} %", 2.6, "i")
 #fin
-peso_nudo_1 = 100 - p
-peso_nudo_2 = p
+#: **Primero con letras** (x = posición del punto, L = largo de la barra):
+peso_1 = Simplify{(L - x)/L} @@(peso del nudo 1: el tramo que falta, entre el largo)
+peso_2 = x/L @@(peso del nudo 2: el tramo recorrido, entre el largo)
+suma_de_pesos = Simplify{(L - x)/L + x/L} @@(siempre 1, para cualquier x)
+#: **Ahora con el número del deslizador** (x = p/100·L, en porcentaje):
+peso_nudo_1 = Simplify{100·(L - (p/100)·L)/L} @@(% del nudo 1)
+peso_nudo_2 = Simplify{100·((p/100)·L)/L} @@(% del nudo 2)
 suma = peso_nudo_1 + peso_nudo_2
 #: **Cuidado: la posición no es N_1.** Es fácil creer que «el punto está al p % de la barra» quiere decir «N_1 vale p %». No: sale **al revés**. Con el punto en la posición 0 (encima del nudo 1) el porcentaje de barra recorrido es 0, pero N_1 vale 100.
 #: **Por qué.** La posición se mide **desde** el nudo 1. El peso de un nudo crece cuando el punto se le **acerca**, o sea cuando queda más barra del **otro lado**. Regla: cada nudo pesa lo que mide el tramo del **lado contrario**.
@@ -40,9 +45,14 @@ suma = peso_nudo_1 + peso_nudo_2
 #  texto(0, 0.14, "tramo verde = {p:0} % = N2 (peso del nudo 2): igual que la posición", 2.6, "i", estilo = "verde")
 #  texto(0, -0.16, "tramo rojo = {100 - p:0} % = N1 (peso del nudo 1): lo que FALTA para llegar al nudo 2", 2.6, "i", estilo = "rojo")
 #fin
-posicion = p
-N1_no_es_la_posicion = 100 - posicion
-N2_si_es_la_posicion = posicion
+#: **Con letras:** la posición es x/L. Compárala con los dos pesos:
+posicion_del_punto = x/L @@(lo recorrido desde el nudo 1)
+N2_es_la_posicion = x/L @@(igual que la posición)
+N1_es_lo_que_falta = Simplify{1 - x/L} @@(1 menos la posición: invertido)
+#: **Con el número del deslizador:**
+posicion = p @@(% recorrido)
+N2_si_es_la_posicion = posicion @@(%)
+N1_no_es_la_posicion = 100 - posicion @@(%)
 #: **Ahora lo mismo como gráfica.** El deslizador n de abajo hace igual que p, pero sobre las rectas N_1 y N_2.
 #: **Qué estás viendo.** La línea gruesa de abajo (a la altura 0) **es la barra**. Sus dos extremos marcados son los nudos: «nudo_1» a la izquierda (x = 0) y «nudo_2» a la derecha (x = 1, con L = 1).
 #: **El deslizador n** mueve un punto sobre la barra. n es la posición en porcentaje del largo: n = 0 es el nudo 1, n = 50 el centro, n = 100 el nudo 2.
