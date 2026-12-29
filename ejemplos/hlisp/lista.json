@@ -4,6 +4,7 @@
 "02 Integrales.lisp",
 "03 Simplificar y expandir.lisp",
 "04 Funciones de forma 1D.lisp",
+"04h Regla de Kronecker en porcentajes.lisp",
 "05 Graficas de funciones de forma.lisp",
 "06 Limites series y sumatoria.lisp",
 "07 Derivada - definicion historica.lisp",
